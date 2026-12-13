@@ -61,7 +61,7 @@ function CheckoutPage() {
     }
   }
 
-  function handlePayment(event) {
+  async function handlePayment(event) {
     event.preventDefault()
 
     if (stok < 1) {
@@ -74,8 +74,28 @@ function CheckoutPage() {
       return
     }
 
-    const newOrder = {
-      id: `RB-${Date.now().toString().slice(-6)}`,
+    const userId = Number(localStorage.getItem('rebite_user_id'))
+    const productId = Number(makanan.id)
+    if (!Number.isInteger(userId) || userId < 1) {
+      setMessage('Silakan masuk dengan akun yang terhubung ke backend sebelum checkout.')
+      return
+    }
+    if (!Number.isInteger(productId) || productId < 1) {
+      setMessage('Produk ini belum terhubung ke katalog backend.')
+      return
+    }
+
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/orders/checkout`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, productId, quantity, paymentMethod, promoCode }),
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.message || 'Checkout gagal. Silakan coba lagi.')
+
+      const newOrder = {
+      id: `RB-${result.id}`,
       tanggal: new Date().toLocaleDateString('id-ID', {
         day: 'numeric',
         month: 'short',
@@ -86,30 +106,33 @@ function CheckoutPage() {
         {
           nama: makanan.nama || 'Paket Surplus',
           porsi: quantity,
-          harga: subtotal,
+          harga: result.subtotal,
         },
       ],
-      total: total,
+      total: result.totalHarga,
       storeName: makanan.penjual || 'Warung ReBite',
       pickupAddress: 'Bojongsoang, Bandung',
       pickupTime: '16.00–19.00 WIB',
     }
 
-    const existingOrders = JSON.parse(localStorage.getItem('rebite_orders') || '[]')
-    localStorage.setItem('rebite_orders', JSON.stringify([newOrder, ...existingOrders]))
+      const existingOrders = JSON.parse(localStorage.getItem('rebite_orders') || '[]')
+      localStorage.setItem('rebite_orders', JSON.stringify([newOrder, ...existingOrders]))
 
     navigate('/order-ticket', {
       state: {
         order: newOrder,
         makanan,
         quantity,
-        subtotal,
-        serviceFee,
-        discount,
-        total,
+        subtotal: result.subtotal,
+        serviceFee: result.serviceFee,
+        discount: result.discount,
+        total: result.totalHarga,
         paymentMethod,
       },
-    })
+      })
+    } catch (error) {
+      setMessage(error.message || 'Tidak dapat terhubung ke backend.')
+    }
   }
 
   return (
