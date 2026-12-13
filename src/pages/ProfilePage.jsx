@@ -347,7 +347,7 @@ function ProfilePage() {
               <div className="profile-details">
                 <h2>{profile.nama}</h2>
                 <p>{profile.email}</p>
-                <p>{profile.telepon}</p>
+                {profile.telepon && <p>{profile.telepon}</p>}
               </div>
             </div>
 

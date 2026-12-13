@@ -1,6 +1,9 @@
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api';
 
 const TOKEN_KEY = 'rebite-token';
+// Key yang dipakai halaman login (authService Tegar)
+const SESSION_TOKEN_KEY = 'rebite_token';
+const SESSION_USER_KEY = 'rebite_user';
 const PROFILE_KEY = 'rebite-profile';
 const AVATAR_KEY = 'rebite-avatar';
 
@@ -21,14 +24,19 @@ export class ProfileError extends Error {
 }
 
 export function getToken() {
-  return localStorage.getItem(TOKEN_KEY);
+  return (
+    sessionStorage.getItem(SESSION_TOKEN_KEY) ||
+    localStorage.getItem(TOKEN_KEY)
+  );
 }
 
 export function setToken(token) {
-  localStorage.setItem(TOKEN_KEY, token);
+  sessionStorage.setItem(SESSION_TOKEN_KEY, token);
 }
 
 export function clearToken() {
+  sessionStorage.removeItem(SESSION_TOKEN_KEY);
+  sessionStorage.removeItem(SESSION_USER_KEY);
   localStorage.removeItem(TOKEN_KEY);
 }
 
@@ -45,7 +53,7 @@ function normalizeProfile(raw) {
     id: raw.id ?? null,
     nama: raw.nama ?? raw.name ?? DEFAULT_PROFILE.nama,
     email: raw.email ?? DEFAULT_PROFILE.email,
-    telepon: raw.telepon ?? raw.phone ?? DEFAULT_PROFILE.telepon,
+    telepon: raw.telepon ?? raw.phone ?? '',
     foto: raw.foto ?? null,
   };
 }
