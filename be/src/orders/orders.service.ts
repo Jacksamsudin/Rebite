@@ -1,8 +1,11 @@
 import {
   BadRequestException,
+  InternalServerErrorException,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CheckoutDto } from './dto/checkout.dto';
@@ -11,7 +14,10 @@ const SERVICE_FEE = 1000;
 
 @Injectable()
 export class OrdersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: ConfigService,
+  ) {}
 
   async checkout(dto: CheckoutDto, userId: number) {
     return this.prisma.$transaction(async (tx) => {
@@ -64,23 +70,152 @@ export class OrdersService {
   }
 
   async recommendByBudget(budget: number) {
+    const availableBudget = budget - SERVICE_FEE;
+    if (availableBudget <= 0) {
+      return {
+        budget,
+        serviceFee: SERVICE_FEE,
+        message: 'Budget belum cukup untuk biaya layanan.',
+        recommendations: [],
+      };
+    }
+
     const products = await this.prisma.product.findMany({
-      where: { isAvailable: true, stok: { gt: 0 }, harga: { lte: budget } },
-      orderBy: [{ harga: 'asc' }, { nama: 'asc' }],
+      where: {
+        isAvailable: true,
+        stok: { gt: 0 },
+        harga: { lte: availableBudget },
+      },
+      orderBy: [{ kategori: 'asc' }, { harga: 'asc' }],
       take: 30,
-      select: { id: true, nama: true, deskripsi: true, harga: true, stok: true, kategori: true, gambar: true, namaToko: true },
+      select: {
+        id: true,
+        nama: true,
+        deskripsi: true,
+        harga: true,
+        stok: true,
+        kategori: true,
+        gambar: true,
+        namaToko: true,
+      },
     });
     if (!products.length) {
-      return { budget, message: 'Belum ada produk tersedia dalam budget ini.', recommendations: [] };
+      return {
+        budget,
+        serviceFee: SERVICE_FEE,
+        message: 'Belum ada produk tersedia dalam budget ini.',
+        recommendations: [],
+      };
     }
+
+    const apiKey = this.config.get<string>('AI_API_KEY');
+    const apiUrl = this.config.get<string>('AI_API_URL');
+    const model = this.config.get<string>('AI_MODEL');
+    if (!apiKey || !apiUrl || !model) {
+      throw new InternalServerErrorException(
+        'Konfigurasi AI belum lengkap (AI_API_KEY, AI_API_URL, AI_MODEL).',
+      );
+    }
+
+    let aiRecommendations: Array<{
+      productId: number;
+      quantity: number;
+      reason: string;
+    }>;
+    try {
+      const response = await fetch(apiUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            {
+              role: 'system',
+              content:
+                'Kamu adalah asisten rekomendasi paket makanan ReBite. Gunakan hanya produk yang diberikan. Jangan mengarang produk, harga, atau stok. Jawab hanya dengan JSON valid.',
+            },
+            {
+              role: 'user',
+              content: JSON.stringify({
+                budget,
+                serviceFee: SERVICE_FEE,
+                instructions: [
+                  'Pilih paling banyak 5 rekomendasi yang paling cocok dan bervariasi.',
+                  'Total harga jumlah paket ditambah biaya layanan harus tidak melebihi budget.',
+                  'Jumlah paket harus bilangan bulat positif dan tidak melebihi stok.',
+                  'Berikan alasan singkat dalam bahasa Indonesia berdasarkan nama, kategori, dan deskripsi produk.',
+                  'Keluarkan JSON dengan bentuk {"recommendations":[{"productId":1,"quantity":1,"reason":"..."}]}.',
+                ],
+                products,
+              }),
+            },
+          ],
+          temperature: 0.2,
+          max_tokens: 700,
+        }),
+      });
+      if (!response.ok) throw new Error('AI provider request failed');
+
+      const result = await response.json();
+      const content = result.choices?.[0]?.message?.content;
+      if (typeof content !== 'string' || !content.trim()) {
+        throw new Error('AI response is empty');
+      }
+      const jsonContent = content
+        .trim()
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/, '');
+      const parsed = JSON.parse(jsonContent);
+      if (!Array.isArray(parsed.recommendations)) {
+        throw new Error('AI response has an invalid format');
+      }
+      aiRecommendations = parsed.recommendations;
+    } catch {
+      throw new ServiceUnavailableException(
+        'Rekomendasi AI sedang tidak tersedia. Silakan coba lagi.',
+      );
+    }
+
+    const productById = new Map(products.map((product) => [product.id, product]));
+    const recommendations = aiRecommendations
+      .map((item) => {
+        const product = productById.get(Number(item.productId));
+        if (!product) return null;
+        const maxQuantity = Math.min(
+          product.stok,
+          Math.floor(availableBudget / product.harga),
+        );
+        const quantity = Math.min(
+          maxQuantity,
+          Math.floor(Number(item.quantity)),
+        );
+        if (!Number.isInteger(quantity) || quantity < 1) return null;
+
+        return {
+          ...product,
+          quantity,
+          estimatedTotal: product.harga * quantity + SERVICE_FEE,
+          reason:
+            typeof item.reason === 'string' && item.reason.trim()
+              ? item.reason.trim().slice(0, 240)
+              : 'Pilihan ini sesuai dengan budget dan stok yang tersedia.',
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null)
+      .filter(
+        (item, index, items) =>
+          items.findIndex((candidate) => candidate.id === item.id) === index,
+      )
+      .slice(0, 5);
+
     return {
       budget,
-      message: `Berikut pilihan makanan yang sesuai dengan budget Rp${budget.toLocaleString('id-ID')}.`,
-      recommendations: products.map((product) => ({
-        ...product,
-        affordableQuantity: Math.min(product.stok, Math.floor(budget / product.harga)),
-        estimatedTotal: product.harga * Math.min(product.stok, Math.floor(budget / product.harga)),
-      })),
+      serviceFee: SERVICE_FEE,
+      message: 'Rekomendasi AI disusun dari katalog dan stok yang tersedia.',
+      recommendations,
     };
   }
 }
