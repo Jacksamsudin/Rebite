@@ -3,12 +3,15 @@ import {
     NotFoundException,
     BadRequestException,
     ConflictException,
+    ForbiddenException,
 } from '@nestjs/common';
 import { TicketsService } from './tickets.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 describe('TicketsService', () => {
     let service: TicketsService;
+
+    const userId = 1;
 
     const mockPrisma = {
         order: {
@@ -51,8 +54,21 @@ describe('TicketsService', () => {
     it('menolak pembuatan tiket jika pesanan tidak ditemukan', async () => {
         mockPrisma.order.findUnique.mockResolvedValue(null);
 
-        await expect(service.createTicket(1))
+        await expect(service.createTicket(1, userId))
             .rejects.toThrow(NotFoundException);
+
+        expect(mockPrisma.ticket.upsert).not.toHaveBeenCalled();
+    });
+
+    it('menolak pesanan yang bukan milik pengguna', async () => {
+        mockPrisma.order.findUnique.mockResolvedValue({
+            id: 1,
+            userId: 2,
+            status: 'PAID',
+        });
+
+        await expect(service.createTicket(1, userId))
+            .rejects.toThrow(ForbiddenException);
 
         expect(mockPrisma.ticket.upsert).not.toHaveBeenCalled();
     });
@@ -60,10 +76,11 @@ describe('TicketsService', () => {
     it('menolak pesanan yang belum dibayar', async () => {
         mockPrisma.order.findUnique.mockResolvedValue({
             id: 1,
+            userId: 1,
             status: 'PENDING',
         });
 
-        await expect(service.createTicket(1))
+        await expect(service.createTicket(1, userId))
             .rejects.toThrow(BadRequestException);
 
         expect(mockPrisma.ticket.upsert).not.toHaveBeenCalled();
@@ -72,6 +89,7 @@ describe('TicketsService', () => {
     it('berhasil membuat tiket untuk pesanan yang sudah dibayar', async () => {
         mockPrisma.order.findUnique.mockResolvedValue({
             id: 1,
+            userId: 1,
             status: 'PAID',
         });
 
@@ -83,7 +101,7 @@ describe('TicketsService', () => {
             status: 'ACTIVE',
         });
 
-        const result = await service.createTicket(1);
+        const result = await service.createTicket(1, userId);
 
         expect(result.status).toBe('ACTIVE');
         expect(result.qrCode).toMatch(/^data:image\/png;base64,/);
@@ -92,8 +110,20 @@ describe('TicketsService', () => {
     it('menolak pencarian tiket yang tidak ditemukan', async () => {
         mockPrisma.ticket.findUnique.mockResolvedValue(null);
 
-        await expect(service.findTicketById(1))
+        await expect(service.findTicketById(1, userId))
             .rejects.toThrow(NotFoundException);
+    });
+
+    it('menolak akses tiket milik pengguna lain', async () => {
+        mockPrisma.ticket.findUnique.mockResolvedValue({
+            id: 1,
+            order: {
+                userId: 2,
+            },
+        });
+
+        await expect(service.findTicketById(1, userId))
+            .rejects.toThrow(ForbiddenException);
     });
 
     it('berhasil mengambil detail tiket', async () => {
@@ -104,11 +134,12 @@ describe('TicketsService', () => {
             status: 'ACTIVE',
             order: {
                 id: 1,
+                userId: 1,
                 items: [],
             },
         });
 
-        const result = await service.findTicketById(1);
+        const result = await service.findTicketById(1, userId);
 
         expect(result.id).toBe(1);
         expect(result.qrCode).toMatch(/^data:image\/png;base64,/);

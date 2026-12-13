@@ -1,9 +1,15 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { TicketsController } from './tickets.controller';
 import { TicketsService } from './tickets.service';
+import type { AuthenticatedUser } from '../auth/current-user.decorator';
 
 describe('TicketsController', () => {
     let controller: TicketsController;
+
+    const mockUser: AuthenticatedUser = {
+        userId: 1,
+        email: 'test@example.com',
+    };
 
     const mockTicketsService = {
         createTicket: jest.fn(),
@@ -48,13 +54,14 @@ describe('TicketsController', () => {
 
         mockTicketsService.createTicket.mockResolvedValue(ticket);
 
-        const result = await controller.createTicket({
-            orderId: 1,
-        });
+        const result = await controller.createTicket(
+            { orderId: 1 },
+            mockUser,
+        );
 
         expect(result).toEqual(ticket);
         expect(mockTicketsService.createTicket)
-            .toHaveBeenCalledWith(1);
+            .toHaveBeenCalledWith(1, mockUser.userId);
     });
 
     it('berhasil memanggil service detail tiket', async () => {
@@ -65,11 +72,14 @@ describe('TicketsController', () => {
 
         mockTicketsService.findTicketById.mockResolvedValue(ticket);
 
-        const result = await controller.findTicketById(1);
+        const result = await controller.findTicketById(
+            1,
+            mockUser,
+        );
 
         expect(result).toEqual(ticket);
         expect(mockTicketsService.findTicketById)
-            .toHaveBeenCalledWith(1);
+            .toHaveBeenCalledWith(1, mockUser.userId);
     });
 
     it('berhasil menerima format kode tiket', () => {
