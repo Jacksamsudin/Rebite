@@ -5,11 +5,6 @@ export class CheckoutDto {
   @Type(() => Number)
   @IsInt()
   @IsPositive()
-  userId: number;
-
-  @Type(() => Number)
-  @IsInt()
-  @IsPositive()
   productId: number;
 
   @Type(() => Number)

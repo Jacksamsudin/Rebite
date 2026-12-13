@@ -13,9 +13,9 @@ const SERVICE_FEE = 1000;
 export class OrdersService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async checkout(dto: CheckoutDto) {
+  async checkout(dto: CheckoutDto, userId: number) {
     return this.prisma.$transaction(async (tx) => {
-      const user = await tx.user.findUnique({ where: { id: dto.userId } });
+      const user = await tx.user.findUnique({ where: { id: userId } });
       if (!user) throw new NotFoundException('Pengguna tidak ditemukan.');
 
       const product = await tx.product.findUnique({

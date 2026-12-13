@@ -74,10 +74,10 @@ function CheckoutPage() {
       return
     }
 
-    const userId = Number(localStorage.getItem('rebite_user_id'))
     const productId = Number(makanan.id)
-    if (!Number.isInteger(userId) || userId < 1) {
-      setMessage('Silakan masuk dengan akun yang terhubung ke backend sebelum checkout.')
+    const token = sessionStorage.getItem('rebite_token')
+    if (!token) {
+      setMessage('Sesi login tidak ditemukan. Silakan masuk kembali.')
       return
     }
     if (!Number.isInteger(productId) || productId < 1) {
@@ -86,13 +86,21 @@ function CheckoutPage() {
     }
 
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/orders/checkout`, {
+      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api'}/orders/checkout`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId, productId, quantity, paymentMethod, promoCode }),
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ productId, quantity, paymentMethod, promoCode }),
       })
       const result = await response.json()
-      if (!response.ok) throw new Error(result.message || 'Checkout gagal. Silakan coba lagi.')
+      if (!response.ok) {
+        const errorMessage = Array.isArray(result.message)
+          ? result.message.join(', ')
+          : result.message
+        throw new Error(errorMessage || 'Checkout gagal. Silakan coba lagi.')
+      }
 
       const newOrder = {
       id: `RB-${result.id}`,
