@@ -234,3 +234,139 @@ width: min(100% - 32px, 1000px);
   object-fit: contain;
   border-radius: 16px;
 }
+
+/* AI FOOD INFORMATION */
+
+.detail-ai {
+  margin-top: 32px;
+  padding: 26px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: 0 4px 18px rgb(23 107 69 / 5%);
+}
+
+.detail-ai-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.detail-ai-icon {
+  display: grid;
+  flex-shrink: 0;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-size: 25px;
+}
+
+.detail-ai-heading h2 {
+  margin: 0 0 6px;
+  font-size: 21px;
+}
+
+.detail-ai-heading p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.detail-ai form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.detail-ai textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 15px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.detail-ai textarea:focus {
+  outline: 2px solid var(--color-primary-soft);
+  border-color: var(--color-primary);
+}
+
+.detail-ai-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.detail-ai-footer small {
+  color: var(--color-text-secondary);
+}
+
+.detail-ai-footer button {
+  padding: 12px 18px;
+  border: none;
+  border-radius: var(--radius-button);
+  background: var(--color-primary);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.detail-ai-footer button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.detail-ai-answer {
+  margin-top: 22px;
+  padding: 20px;
+  border-radius: 12px;
+  background: var(--color-primary-soft);
+  line-height: 1.8;
+}
+
+.detail-ai-answer h3 {
+  margin: 0 0 10px;
+  color: var(--color-primary);
+}
+
+.detail-ai-answer p {
+  margin: 0;
+  color: var(--color-text);
+  white-space: pre-wrap;
+}
+
+.detail-ai-error {
+  margin-top: 16px;
+  padding: 12px 15px;
+  border-radius: 10px;
+  background: #fff0f0;
+  color: #b42318;
+  font-size: 14px;
+}
+
+@media (max-width: 600px) {
+  .detail-ai {
+    padding: 18px;
+  }
+
+  .detail-ai-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .detail-ai-footer button {
+    width: 100%;
+  }
+}

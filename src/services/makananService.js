@@ -1,5 +1,4 @@
-
-const API_URL = '/makanan.json';
+const API_URL = 'http://localhost:3000/products';
 
 export async function getDaftarMakanan() {
   const response = await fetch(API_URL);
