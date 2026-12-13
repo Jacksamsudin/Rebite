@@ -1,3 +1,4 @@
+
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
@@ -5,16 +6,14 @@ import { AppModule } from './app.module';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  // Semua endpoint otomatis diawali /api
   app.setGlobalPrefix('api');
 
-  // Supaya frontend Vite (5173) bisa memanggil backend
   app.enableCors({
     origin: ['http://localhost:5173', 'http://127.0.0.1:5173'],
     credentials: true,
   });
 
-  // Validasi DTO: field asing ditolak, tipe dikonversi otomatis
+  // Validasi seluruh request DTO
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

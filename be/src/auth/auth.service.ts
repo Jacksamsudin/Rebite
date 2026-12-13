@@ -1,3 +1,4 @@
+
 import {
   ConflictException,
   Injectable,
@@ -37,18 +38,23 @@ export class AuthService {
         nama: dto.nama.trim(),
         email,
         password,
+        telepon: dto.telepon?.trim() || null,
       },
       select: {
         id: true,
         nama: true,
         email: true,
+        telepon: true,
         createdAt: true,
       },
     });
 
     const accessToken = await this.signToken(user.id, user.email);
 
-    return { accessToken, user };
+    return {
+      accessToken,
+      user,
+    };
   }
 
   async login(dto: LoginDto) {
@@ -62,7 +68,10 @@ export class AuthService {
       throw new UnauthorizedException('Email atau password salah.');
     }
 
-    const passwordValid = await bcrypt.compare(dto.password, user.password);
+    const passwordValid = await bcrypt.compare(
+      dto.password,
+      user.password,
+    );
 
     if (!passwordValid) {
       throw new UnauthorizedException('Email atau password salah.');
@@ -76,11 +85,15 @@ export class AuthService {
         id: user.id,
         nama: user.nama,
         email: user.email,
+        telepon: user.telepon,
       },
     };
   }
 
   private signToken(userId: number, email: string) {
-    return this.jwtService.signAsync({ sub: userId, email });
+    return this.jwtService.signAsync({
+      sub: userId,
+      email,
+    });
   }
 }
