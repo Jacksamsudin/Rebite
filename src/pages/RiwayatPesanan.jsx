@@ -1,54 +1,131 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Navbar from '../components/navbar';
-import '../styles/RiwayatPesanan.css';  
+import '../styles/RiwayatPesanan.css';
+
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 
 const RiwayatPesanan = () => {
   const [pesananList, setPesananList] = useState([]);
   const [selectedPesanan, setSelectedPesanan] = useState(null);
+  const [statusFilter, setStatusFilter] = useState('');
+  const [aiSummary, setAiSummary] = useState('');
+  const [aiStats, setAiStats] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState('');
+
+  const storedUser = JSON.parse(localStorage.getItem('user') || 'null');
+  const userId = storedUser?.id || 1;
+
+  const mapBackendOrder = (order) => ({
+    id: `RB-${order.id}`,
+    rawId: order.id,
+    tanggal: new Date(order.createdAt).toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    }),
+    status: order.status,
+    items: (order.items || []).map((item) => ({
+      nama: item.namaProduk,
+      porsi: item.jumlah,
+      harga: item.subtotal,
+    })),
+    serviceFee: 0,
+    discount: 0,
+    total: order.totalHarga,
+    storeName: order.items?.[0]?.product?.namaToko || 'Warung ReBite',
+    pickupAddress: order.items?.[0]?.product?.alamatToko || 'Bojongsoang, Bandung',
+    pickupTime: '16.00–19.00 WIB',
+    ticketCode: order.ticket?.kode || null,
+    isFromBackend: true,
+  });
+
+  const fetchOrdersAndAiSummary = useCallback(async () => {
+    setIsLoading(true);
+    setErrorMessage('');
+
+    try {
+      const queryParam = statusFilter ? `?status=${statusFilter}` : '';
+      const [ordersRes, aiRes] = await Promise.all([
+        fetch(`${API_BASE_URL}/order-history/user/${userId}${queryParam}`),
+        fetch(`${API_BASE_URL}/order-history/user/${userId}/ai-summary`),
+      ]);
+
+      if (!ordersRes.ok) {
+        throw new Error(`Gagal memuat riwayat pesanan (Status: ${ordersRes.status})`);
+      }
+
+      const ordersJson = await ordersRes.json();
+      const backendOrders = (ordersJson.data || []).map(mapBackendOrder);
+
+      const savedLocalOrders = JSON.parse(localStorage.getItem('rebite_orders') || '[]');
+      const filteredLocal = statusFilter
+        ? savedLocalOrders.filter((o) => o.status.toUpperCase() === statusFilter)
+        : savedLocalOrders;
+
+      setPesananList([...backendOrders, ...filteredLocal]);
+
+      if (aiRes.ok) {
+        const aiJson = await aiRes.json();
+        setAiSummary(aiJson.aiSummary || '');
+        setAiStats(aiJson.stats || null);
+      }
+    } catch (err) {
+      setErrorMessage('Tidak dapat terhubung ke server backend. Menampilkan data lokal.');
+      const savedLocalOrders = JSON.parse(localStorage.getItem('rebite_orders') || '[]');
+      setPesananList(savedLocalOrders);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [userId, statusFilter]);
 
   useEffect(() => {
+    fetchOrdersAndAiSummary();
+  }, [fetchOrdersAndAiSummary]);
 
-    const savedOrders = JSON.parse(localStorage.getItem('rebite_orders') || '[]');
-    
-    const defaultOrders = [
-      {
-        id: "RB-89231",
-        tanggal: "24 Okt 2026",
-        status: "Selesai",
-        items: [
-          { nama: "Nasi Goreng Spesial", porsi: 2, harga: 50000 }
-        ],
-        serviceFee: 1000,
-        discount: 0,
-        total: 51000,
-        storeName: "Warung ReBite",
-        pickupAddress: "Bojongsoang, Bandung",
-        pickupTime: "16.00–19.00 WIB"
-      },
-      {
-        id: "RB-89104",
-        tanggal: "20 Okt 2026",
-        status: "Dibatalkan",
-        items: [
-          { nama: "Ayam Bakar Madu", porsi: 1, harga: 30000 }
-        ],
-        serviceFee: 1000,
-        discount: 0,
-        total: 31000,
-        storeName: "Ayam Bakar Pak Joko",
-        pickupAddress: "Sukabirus, Bandung",
-        pickupTime: "17.00–20.00 WIB"
+  const handleCancelOrder = async (pesanan) => {
+    if (!pesanan.isFromBackend) return;
+
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/order-history/${pesanan.rawId}/cancel`,
+        { method: 'PATCH' },
+      );
+
+      if (!res.ok) {
+        const errData = await res.json();
+        alert(errData.message || 'Gagal membatalkan pesanan');
+        return;
       }
-    ];
 
-    setPesananList([...savedOrders, ...defaultOrders]);
-  }, []);
+      setSelectedPesanan(null);
+      fetchOrdersAndAiSummary();
+    } catch {
+      alert('Terjadi kesalahan jaringan saat membatalkan pesanan.');
+    }
+  };
+
+  const formatStatusLabel = (status) => {
+    const map = {
+      PENDING: 'Menunggu Pengambilan',
+      PAID: 'Sudah Dibayar',
+      COMPLETED: 'Selesai',
+      CANCELLED: 'Dibatalkan',
+    };
+    return map[status?.toUpperCase()] || status;
+  };
 
   const getStatusClass = (status) => {
-    if (status.toLowerCase().includes('menunggu') || status.toLowerCase().includes('siap')) {
+    const normalized = status?.toLowerCase() || '';
+    if (
+      normalized.includes('pending') ||
+      normalized.includes('paid') ||
+      normalized.includes('menunggu') ||
+      normalized.includes('siap')
+    ) {
       return 'status-proses';
     }
-    if (status.toLowerCase().includes('selesai')) {
+    if (normalized.includes('completed') || normalized.includes('selesai')) {
       return 'status-selesai';
     }
     return 'status-dibatalkan';
@@ -58,64 +135,110 @@ const RiwayatPesanan = () => {
     <>
       <Navbar />
       <div className="riwayat-container">
-        <h1 className="riwayat-title">Riwayat Pesanan</h1>
+        <div className="riwayat-top-bar">
+          <h1 className="riwayat-title">Riwayat Pesanan</h1>
 
-        <div className="riwayat-list">
-          {pesananList.map((pesanan) => (
-            <div key={pesanan.id} className="pesanan-card">
-              <div className="pesanan-header">
-                <span className="pesanan-id">ID: {pesanan.id}</span>
-                <span className={`status-badge ${getStatusClass(pesanan.status)}`}>
-                  {pesanan.status}
-                </span>
-              </div>
-
-              <p className="pesanan-tanggal">{pesanan.tanggal}</p>
-
-              <div className="pesanan-body">
-                {pesanan.items.map((item, idx) => (
-                  <div key={idx} className="pesanan-item">
-                    <span>{item.nama} x{item.porsi}</span>
-                    <span>Rp {item.harga.toLocaleString('id-ID')}</span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="pesanan-footer">
-                <div className="total-harga">
-                  <span>Total Pesanan: </span>
-                  <strong>Rp {pesanan.total.toLocaleString('id-ID')}</strong>
-                </div>
-                <button 
-                  className="btn-detail"
-                  onClick={() => setSelectedPesanan(pesanan)}
-                >
-                  Lihat Detail
-                </button>
-              </div>
-            </div>
-          ))}
+          <select
+            className="status-filter-select"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label="Filter status pesanan"
+          >
+            <option value="">Semua Status</option>
+            <option value="PENDING">Menunggu Pengambilan (PENDING)</option>
+            <option value="PAID">Sudah Dibayar (PAID)</option>
+            <option value="COMPLETED">Selesai (COMPLETED)</option>
+            <option value="CANCELLED">Dibatalkan (CANCELLED)</option>
+          </select>
         </div>
+
+        {/* Kartu Ringkasan AI Food Rescue */}
+        {aiSummary && (
+          <div className="ai-summary-card">
+            <div className="ai-summary-header">
+              <span>✨ AI Food Rescue Impact</span>
+              {aiStats && (
+                <small>
+                  {aiStats.totalPortions} Porsi Diselamatkan • {aiStats.totalOrders} Transaksi
+                </small>
+              )}
+            </div>
+            <p className="ai-summary-text">{aiSummary}</p>
+          </div>
+        )}
+
+        {errorMessage && <p className="riwayat-alert">{errorMessage}</p>}
+
+        {isLoading ? (
+          <p className="riwayat-empty">Memuat riwayat pesanan...</p>
+        ) : pesananList.length === 0 ? (
+          <p className="riwayat-empty">Belum ada riwayat pesanan untuk filter ini.</p>
+        ) : (
+          <div className="riwayat-list">
+            {pesananList.map((pesanan) => (
+              <div key={pesanan.id} className="pesanan-card">
+                <div className="pesanan-header">
+                  <span className="pesanan-id">ID: {pesanan.id}</span>
+                  <span className={`status-badge ${getStatusClass(pesanan.status)}`}>
+                    {formatStatusLabel(pesanan.status)}
+                  </span>
+                </div>
+
+                <p className="pesanan-tanggal">{pesanan.tanggal}</p>
+
+                <div className="pesanan-body">
+                  {pesanan.items.map((item, idx) => (
+                    <div key={idx} className="pesanan-item">
+                      <span>
+                        {item.nama} x{item.porsi}
+                      </span>
+                      <span>Rp {item.harga.toLocaleString('id-ID')}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="pesanan-footer">
+                  <div className="total-harga">
+                    <span>Total Pesanan: </span>
+                    <strong>Rp {pesanan.total.toLocaleString('id-ID')}</strong>
+                  </div>
+                  <button
+                    className="btn-detail"
+                    onClick={() => setSelectedPesanan(pesanan)}
+                  >
+                    Lihat Detail
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
+      {/* Modal Detail Pesanan */}
       {selectedPesanan && (
         <div className="modal-overlay" onClick={() => setSelectedPesanan(null)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h2>Detail Pesanan</h2>
-              <button className="btn-close" onClick={() => setSelectedPesanan(null)}>✕</button>
+              <button className="btn-close" onClick={() => setSelectedPesanan(null)}>
+                ✕
+              </button>
             </div>
 
             <div className="modal-body">
               <div className="modal-info-group">
                 <span className="info-label">ID Pesanan</span>
-                <strong>{selectedPesanan.id}</strong>
+                <strong>
+                  {selectedPesanan.id}
+                  {selectedPesanan.ticketCode ? ` (Tiket: ${selectedPesanan.ticketCode})` : ''}
+                </strong>
               </div>
 
               <div className="modal-info-group">
                 <span className="info-label">Status</span>
                 <span className={`status-badge ${getStatusClass(selectedPesanan.status)}`}>
-                  {selectedPesanan.status}
+                  {formatStatusLabel(selectedPesanan.status)}
                 </span>
               </div>
 
@@ -128,9 +251,11 @@ const RiwayatPesanan = () => {
 
               <div className="modal-info-group">
                 <span className="info-label">Lokasi Pengambilan</span>
-                <p><strong>{selectedPesanan.storeName || 'Warung ReBite'}</strong></p>
-                <p>{selectedPesanan.pickupAddress || 'Bojongsoang, Bandung'}</p>
-                <p className="time-text">Waktu: {selectedPesanan.pickupTime || '16.00–19.00 WIB'}</p>
+                <p>
+                  <strong>{selectedPesanan.storeName}</strong>
+                </p>
+                <p>{selectedPesanan.pickupAddress}</p>
+                <p className="time-text">Waktu: {selectedPesanan.pickupTime}</p>
               </div>
 
               <div className="modal-divider" />
@@ -139,15 +264,19 @@ const RiwayatPesanan = () => {
                 <span className="info-label">Rincian Pembayaran</span>
                 {selectedPesanan.items.map((item, idx) => (
                   <div key={idx} className="modal-item-row">
-                    <span>{item.nama} (x{item.porsi})</span>
+                    <span>
+                      {item.nama} (x{item.porsi})
+                    </span>
                     <span>Rp {item.harga.toLocaleString('id-ID')}</span>
                   </div>
                 ))}
 
-                <div className="modal-item-row fee-text">
-                  <span>Biaya Layanan</span>
-                  <span>Rp {(selectedPesanan.serviceFee || 1000).toLocaleString('id-ID')}</span>
-                </div>
+                {selectedPesanan.serviceFee > 0 && (
+                  <div className="modal-item-row fee-text">
+                    <span>Biaya Layanan</span>
+                    <span>Rp {selectedPesanan.serviceFee.toLocaleString('id-ID')}</span>
+                  </div>
+                )}
 
                 {selectedPesanan.discount > 0 && (
                   <div className="modal-item-row discount-text">
@@ -165,8 +294,20 @@ const RiwayatPesanan = () => {
               </div>
             </div>
 
-            <div className="modal-footer">
-              <button className="btn-close-modal" onClick={() => setSelectedPesanan(null)}>
+            <div className="modal-footer" style={{ gap: '10px' }}>
+              {selectedPesanan.isFromBackend &&
+                selectedPesanan.status?.toUpperCase() === 'PENDING' && (
+                  <button
+                    className="btn-cancel-order"
+                    onClick={() => handleCancelOrder(selectedPesanan)}
+                  >
+                    Batalkan Pesanan
+                  </button>
+                )}
+              <button
+                className="btn-close-modal"
+                onClick={() => setSelectedPesanan(null)}
+              >
                 Tutup
               </button>
             </div>
