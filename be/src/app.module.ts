@@ -6,6 +6,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { TicketsModule } from './tickets/tickets.module';
 import { UsersModule } from './users/users.module';
 import { OrdersModule } from './orders/orders.module';
 
@@ -15,6 +16,7 @@ import { OrdersModule } from './orders/orders.module';
       isGlobal: true,
     }),
     PrismaModule,
+    TicketsModule,
     AuthModule,
     UsersModule,
     OrdersModule,
