@@ -206,6 +206,106 @@
 .profile-page.text-size-extra-large .profile-setting-item p {
     font-size: 1.125rem;
 }
+
+/* Status koneksi & state loading */
+.profile-mode-badge {
+    display: inline-flex;
+    align-items: center;
+    margin-top: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.profile-mode-badge.is-connected {
+    color: var(--color-primary);
+    background: var(--color-primary-soft);
+}
+
+.profile-mode-badge.is-demo {
+    color: var(--color-text-secondary);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+}
+
+.profile-alert {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-top: var(--space-4);
+    padding: var(--space-4);
+    background: #FFF4E5;
+    border: 1px solid #F0C36D;
+    border-radius: var(--radius-card);
+}
+
+.profile-alert p {
+    margin: 0;
+    color: #8A5A00;
+}
+
+.profile-alert a {
+    color: var(--color-primary);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.profile-status {
+    margin-top: var(--space-6);
+    padding: var(--space-6);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+}
+
+.profile-status p {
+    margin: 0;
+}
+
+.profile-status-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    background: #FDF2F2;
+    border-color: #E5A3A3;
+}
+
+.profile-status-error p {
+    color: #A12626;
+}
+
+.profile-retry-button {
+    padding: var(--space-2) var(--space-4);
+    color: var(--color-primary);
+    background: var(--color-primary-soft);
+    border: none;
+    border-radius: var(--radius-button);
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.profile-save-error {
+    margin: var(--space-2) 0 0;
+    color: #D32F2F;
+    font-size: 13px;
+}
+
+.profile-edit-form button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+    .profile-alert,
+    .profile-status-error {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
 @media (max-width: 600px) {
     .profile-card {
         align-items: flex-start;
