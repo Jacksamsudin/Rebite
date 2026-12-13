@@ -1,4 +1,6 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, Post, Req, UseGuards } from '@nestjs/common';
+import { CheckoutAuthGuard } from './checkout-auth.guard';
+import type { CheckoutRequest } from './checkout-auth.guard';
 import { CheckoutDto } from './dto/checkout.dto';
 import { BudgetRecommendationDto } from './dto/budget-recommendation.dto';
 import { OrdersService } from './orders.service';
@@ -7,9 +9,10 @@ import { OrdersService } from './orders.service';
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
+  @UseGuards(CheckoutAuthGuard)
   @Post('checkout')
-  checkout(@Body() dto: CheckoutDto) {
-    return this.ordersService.checkout(dto);
+  checkout(@Body() dto: CheckoutDto, @Req() request: CheckoutRequest) {
+    return this.ordersService.checkout(dto, request.authenticatedUserId!);
   }
 
   @Post('budget-recommendation')
