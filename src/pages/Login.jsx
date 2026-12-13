@@ -1,114 +1,88 @@
-
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { loginUser } from '../services/authService';
 import '../styles/Login.css';
 
-function Login() {
-  const navigate = useNavigate();
+  function Login() {
 
-  const [pesanError, setPesanError] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+    const navigate = useNavigate();
+    const [pesanError, setPesanError] = useState('');
+    const [pesanSukses, setPesanSukses] = useState('');
 
-  async function handleSubmit(event) {
-    event.preventDefault();
+    function handleSubmit(event) {
+      event.preventDefault();
 
-    setPesanError('');
+      setPesanError('');
+      setPesanSukses('');
 
-    const formData = new FormData(event.target);
-    const email = formData.get('email')?.trim();
-    const password = formData.get('password');
+      const formData = new FormData(event.target);
+      const email = formData.get('email');
+      const password = formData.get('password');
 
-    if (!email || !password) {
-      setPesanError('Email dan password wajib diisi.');
-      return;
+      if (!email || !password) {
+        setPesanError('Email dan password wajib diisi.');
+        return;
+      }
+
+      navigate('/beranda');
     }
+    return (
+      <main className="login-page">
+        <section className="login-card">
+          <h1 className="login-title">
+            Selamat Datang di ReBite
+          </h1>
 
-    try {
-      setIsLoading(true);
+          <p className="login-description">
+            Masuk ke akun kamu untuk melanjutkan.
+          </p>
 
+          <form className="login-form" onSubmit={handleSubmit}>
+            {pesanError && (
+              <p className="login-error" role="alert">
+                {pesanError}
+              </p>
+            )}
 
-      const data = await loginUser(email, password);
+            {pesanSukses && (
+              <p className="login-success" role="status">
+                {pesanSukses}
+              </p>
+            )}
+            <div className="login-field">
+              <label htmlFor="email">Email</label>
+              <input
+                type="email"
+                id="email"
+                name="email"
+                placeholder="Masukkan email kamu"
+                autoComplete="email"
+                required
+              />
+            </div>
 
+            <div className="login-field">
+              <label htmlFor="password">Password</label>
+              <input
+                type="password"
+                id="password"
+                name="password"
+                placeholder="Masukkan password kamu"
+                autoComplete="current-password"
+                required
+              />
+            </div>
 
-      sessionStorage.setItem('rebite_token', data.accessToken);
+            <button type="submit" className="login-button">
+              Masuk
+            </button>
 
-
-      sessionStorage.setItem(
-        'rebite_user',
-        JSON.stringify(data.user),
-      );
-
-
-      navigate('/beranda', { replace: true });
-    } catch (error) {
-      setPesanError(
-        error.message || 'Login gagal. Silakan coba kembali.',
-      );
-    } finally {
-      setIsLoading(false);
-    }
+            <p className="login-register">
+              Belum punya akun? <a href="/register">Daftar di sini</a>
+            </p>
+          </form>
+        </section>
+      </main>
+    );
   }
 
-  return (
-    <main className="login-page">
-      <section className="login-card">
-        <h1 className="login-title">
-          Selamat Datang di ReBite
-        </h1>
-
-        <p className="login-description">
-          Masuk ke akun kamu untuk melanjutkan.
-        </p>
-
-        <form className="login-form" onSubmit={handleSubmit}>
-          {pesanError && (
-            <p className="login-error" role="alert">
-              {pesanError}
-            </p>
-          )}
-
-          <div className="login-field">
-            <label htmlFor="email">Email</label>
-            <input
-              type="email"
-              id="email"
-              name="email"
-              placeholder="Masukkan email kamu"
-              autoComplete="email"
-              required
-              disabled={isLoading}
-            />
-          </div>
-
-          <div className="login-field">
-            <label htmlFor="password">Password</label>
-            <input
-              type="password"
-              id="password"
-              name="password"
-              placeholder="Masukkan password kamu"
-              autoComplete="current-password"
-              required
-              disabled={isLoading}
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="login-button"
-            disabled={isLoading}
-          >
-            {isLoading ? 'Sedang masuk...' : 'Masuk'}
-          </button>
-
-          <p className="login-register">
-            Belum punya akun? <a href="/register">Daftar di sini</a>
-          </p>
-        </form>
-      </section>
-    </main>
-  );
-}
-
-export default Login;
+  export default Login;

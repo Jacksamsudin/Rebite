@@ -1,7 +1,4 @@
-import { Body, Controller, Post, UseGuards } from '@nestjs/common';
-import { CurrentUser } from '../auth/current-user.decorator';
-import type { AuthenticatedUser } from '../auth/current-user.decorator';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { Body, Controller, Post } from '@nestjs/common';
 import { CheckoutDto } from './dto/checkout.dto';
 import { BudgetRecommendationDto } from './dto/budget-recommendation.dto';
 import { OrdersService } from './orders.service';
@@ -10,10 +7,9 @@ import { OrdersService } from './orders.service';
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
-  @UseGuards(JwtAuthGuard)
   @Post('checkout')
-  checkout(@Body() dto: CheckoutDto, @CurrentUser() user: AuthenticatedUser) {
-    return this.ordersService.checkout(dto, user.userId);
+  checkout(@Body() dto: CheckoutDto) {
+    return this.ordersService.checkout(dto);
   }
 
   @Post('budget-recommendation')
