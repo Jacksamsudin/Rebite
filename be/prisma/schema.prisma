@@ -13,6 +13,8 @@ model User {
   nama      String
   email     String   @unique
   password  String
+  telepon   String?
+  foto      String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
