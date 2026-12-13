@@ -51,6 +51,9 @@ export class OrdersService {
         data: {
           userId: user.id,
           totalHarga: subtotal + SERVICE_FEE - discount,
+          // The current checkout flow treats a successful "Bayar Sekarang"
+          // request as the payment confirmation; no external gateway is wired yet.
+          status: 'PAID',
           metodeBayar: dto.paymentMethod,
           items: {
             create: {
