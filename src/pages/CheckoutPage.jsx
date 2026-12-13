@@ -293,10 +293,7 @@ function CheckoutPage() {
           >
             Bayar Sekarang
           </button>
-
-          <p className="checkout-note">
-            Ini merupakan simulasi pembayaran untuk proyek ReBite.
-          </p>
+          {message && <p className="checkout-message" role="alert">{message}</p>}
         </aside>
       </form>
     </main>
