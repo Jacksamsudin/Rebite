@@ -3,6 +3,7 @@ import {
     NotFoundException,
     BadRequestException,
     ConflictException,
+    ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { randomUUID } from 'node:crypto';
@@ -20,13 +21,17 @@ export class TicketsService {
         });
     }
 
-    async createTicket(orderId: number) {
+    async createTicket(orderId: number, userId: number) {
         const order = await this.prisma.order.findUnique({
             where: { id: orderId },
         });
 
         if (!order) {
             throw new NotFoundException('Pesanan tidak ditemukan');
+        }
+
+        if (order.userId !== userId) {
+            throw new ForbiddenException('Anda tidak memiliki akses ke pesanan ini');
         }
 
         if (order.status !== 'PAID') {
@@ -54,7 +59,7 @@ export class TicketsService {
         };
     }
 
-    async findTicketById(id: number) {
+    async findTicketById(id: number, userId: number) {
         const ticket = await this.prisma.ticket.findUnique({
             where: { id },
             include: {
@@ -68,6 +73,10 @@ export class TicketsService {
 
         if (!ticket) {
             throw new NotFoundException('Tiket tidak ditemukan');
+        }
+
+        if (ticket.order.userId !== userId) {
+            throw new ForbiddenException('Anda tidak memiliki akses ke tiket ini');
         }
 
         const qrCode = await this.generateQRCode(ticket.qrData);
