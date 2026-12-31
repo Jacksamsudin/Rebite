@@ -1,4 +1,5 @@
-const API_URL = 'http://localhost:3000/ai';
+
+const API_URL = 'http://localhost:3000/api/ai';
 
 export async function tanyaAI(productId, question) {
   if (!productId) {
@@ -19,6 +20,14 @@ export async function tanyaAI(productId, question) {
       body: JSON.stringify({ question }),
     }
   );
+
+  const contentType = response.headers.get('content-type') || '';
+
+  if (!contentType.includes('application/json')) {
+    throw new Error(
+      'Server AI tidak mengirim JSON. Periksa endpoint backend.'
+    );
+  }
 
   const result = await response.json();
 
