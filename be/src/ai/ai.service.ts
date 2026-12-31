@@ -46,7 +46,7 @@ Kategori: ${product.kategori}
 Deskripsi: ${product.deskripsi}
 Harga: Rp${product.harga}
 Stok: ${product.stok}
-Nama toko: ${product.penjual}
+Nama toko: ${product.namaToko}
 Alamat toko: ${product.alamatToko}
 
 Pertanyaan pengguna:

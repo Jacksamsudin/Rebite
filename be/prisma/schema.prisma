@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -13,19 +12,20 @@ model User {
   nama      String
   email     String   @unique
   password  String
-  telepon   String?
-  foto      String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
+  foto      String?
+  telepon   String?
   orders    Order[]
 }
+
 
 model Product {
   id          Int         @id @default(autoincrement())
   nama        String
   deskripsi   String      @default("")
   harga       Int
+  hargaNormal Int?
   stok        Int         @default(0)
   kategori    String
   gambar      String      @default("")
@@ -34,12 +34,12 @@ model Product {
   isAvailable Boolean     @default(true)
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
-
   orderItems  OrderItem[]
 
   @@index([kategori])
   @@index([isAvailable])
 }
+
 
 model Order {
   id          Int         @id @default(autoincrement())
@@ -49,7 +49,6 @@ model Order {
   metodeBayar String      @default("")
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
-
   user        User        @relation(fields: [userId], references: [id])
   items       OrderItem[]
   ticket      Ticket?
@@ -66,9 +65,8 @@ model OrderItem {
   jumlah      Int
   hargaSatuan Int
   subtotal    Int
-
   order       Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product     Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  product     Product @relation(fields: [productId], references: [id])
 
   @@index([orderId])
   @@index([productId])
@@ -81,6 +79,11 @@ model Ticket {
   qrData    String
   status    String   @default("ACTIVE")
   createdAt DateTime @default(now())
-
   order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model playing_with_neon {
+  id    Int    @id @default(autoincrement())
+  name  String
+  value Float? @db.Real
 }

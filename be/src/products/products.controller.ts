@@ -1,22 +1,28 @@
+
 import {
-    Controller,
-    Get,
-    Param,
-    ParseIntPipe,
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
 } from '@nestjs/common';
 
 import { ProductsService } from './products.service';
 
 @Controller('products')
 export class ProductsController {
-    constructor(
-        private readonly productsService: ProductsService,
-    ) { }
+  constructor(
+    private readonly productsService: ProductsService,
+  ) {}
 
-    @Get(':id')
-    async getProductById(
-        @Param('id', ParseIntPipe) id: number,
-    ) {
-        return this.productsService.getProductById(id);
-    }
+  @Get()
+  async getAllProducts() {
+    return this.productsService.getAllProducts();
+  }
+
+  @Get(':id')
+  async getProductById(
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.productsService.getProductById(id);
+  }
 }

@@ -1,3 +1,4 @@
+
 import {
   Injectable,
   NotFoundException,
@@ -11,30 +12,59 @@ export class ProductsService {
     private readonly prisma: PrismaService,
   ) {}
 
- async getProductById(id: number) {
-  const product = await this.prisma.product.findUnique({
-    where: { id },
-  });
-
-  if (!product) {
-    throw new NotFoundException('Makanan tidak ditemukan');
+  // Mengambil seluruh daftar makanan untuk Beranda
+  async getAllProducts() {
+    return this.prisma.product.findMany({
+      where: {
+        isAvailable: true,
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+      select: {
+        id: true,
+        nama: true,
+        deskripsi: true,
+        harga: true,
+        hargaNormal: true,
+        stok: true,
+        kategori: true,
+        gambar: true,
+        namaToko: true,
+        alamatToko: true,
+        isAvailable: true,
+      },
+    });
   }
 
-  if (!product.isAvailable) {
-    throw new NotFoundException('Makanan sudah tidak tersedia');
-  }
+  // Mengambil detail makanan berdasarkan ID
+  async getProductById(id: number) {
+    const product = await this.prisma.product.findUnique({
+      where: { id },
+    });
 
-  return {
-    id: product.id,
-    nama: product.nama,
-    deskripsi: product.deskripsi,
-    harga: product.harga,
-    stok: product.stok,
-    kategori: product.kategori,
-    gambar: product.gambar,
-    penjual: product.namaToko,
-    alamatToko: product.alamatToko,
-    isAvailable: product.isAvailable,
-  };
-}
+    if (!product) {
+      throw new NotFoundException('Makanan tidak ditemukan');
+    }
+
+    if (!product.isAvailable) {
+      throw new NotFoundException(
+        'Makanan sudah tidak tersedia',
+      );
+    }
+
+    return {
+      id: product.id,
+      nama: product.nama,
+      deskripsi: product.deskripsi,
+      harga: product.harga,
+      hargaNormal: product.hargaNormal,
+      stok: product.stok,
+      kategori: product.kategori,
+      gambar: product.gambar,
+      namaToko: product.namaToko,
+      alamatToko: product.alamatToko,
+      isAvailable: product.isAvailable,
+    };
+  }
 }
