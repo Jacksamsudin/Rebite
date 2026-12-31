@@ -6,16 +6,48 @@ function formatRupiah(harga) {
   return Number(harga || 0).toLocaleString('id-ID')
 }
 
+async function postOrdersApi(path, body, token) {
+  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api'
+  const requestOptions = {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(body),
+  }
+  let response = await fetch(`${apiBaseUrl}/orders/${path}`, requestOptions)
+  if (response.status === 404 && apiBaseUrl.endsWith('/api')) {
+    response = await fetch(
+      `${apiBaseUrl.slice(0, -4)}/orders/${path}`,
+      requestOptions,
+    )
+  }
+
+  const result = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    const errorMessage = Array.isArray(result.message)
+      ? result.message.join(', ')
+      : result.message
+    throw new Error(errorMessage || 'Permintaan Checkout gagal. Silakan coba lagi.')
+  }
+  return result
+}
+
 function CheckoutPage() {
   const location = useLocation()
   const navigate = useNavigate()
 
-  const makanan = location.state?.makanan
+  const [makanan, setMakanan] = useState(location.state?.makanan)
 
   const [quantity, setQuantity] = useState(1)
   const [promoCode, setPromoCode] = useState('')
   const [paymentMethod, setPaymentMethod] = useState('ewallet')
   const [message, setMessage] = useState('')
+  const [budget, setBudget] = useState('')
+  const [budgetRecommendations, setBudgetRecommendations] = useState([])
+  const [budgetMessage, setBudgetMessage] = useState('')
+  const [isRecommending, setIsRecommending] = useState(false)
 
   if (!makanan) {
     return (
@@ -61,7 +93,44 @@ function CheckoutPage() {
     }
   }
 
-  function handlePayment(event) {
+  async function handleBudgetRecommendation(event) {
+    event.preventDefault()
+    const amount = Number(budget)
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      setBudgetMessage('Masukkan budget dalam angka yang valid.')
+      return
+    }
+
+    setIsRecommending(true)
+    setBudgetMessage('Meminta rekomendasi AI...')
+    try {
+      const result = await postOrdersApi(
+        'budget-recommendation',
+        { budget: amount },
+      )
+      setBudgetRecommendations(result.recommendations || [])
+      setBudgetMessage(result.message || '')
+    } catch (error) {
+      setBudgetRecommendations([])
+      setBudgetMessage(error.message || 'Rekomendasi AI sedang tidak tersedia.')
+    } finally {
+      setIsRecommending(false)
+    }
+  }
+
+  function chooseRecommendation(recommendation) {
+    setMakanan({
+      ...recommendation,
+      hargaNormal: recommendation.harga,
+      hargaDiskon: recommendation.harga,
+      foto: recommendation.gambar,
+      penjual: recommendation.namaToko,
+    })
+    setQuantity(recommendation.quantity)
+    setMessage('Paket rekomendasi dipilih. Rincian checkout sudah diperbarui.')
+  }
+
+  async function handlePayment(event) {
     event.preventDefault()
 
     if (stok < 1) {
@@ -74,8 +143,26 @@ function CheckoutPage() {
       return
     }
 
-    const newOrder = {
-      id: `RB-${Date.now().toString().slice(-6)}`,
+    const token = sessionStorage.getItem('rebite_token')
+    const productId = Number(makanan.id)
+    if (!token) {
+      setMessage('Sesi login tidak ditemukan. Silakan masuk kembali.')
+      return
+    }
+    if (!Number.isInteger(productId) || productId < 1) {
+      setMessage('Produk ini belum terhubung ke katalog backend.')
+      return
+    }
+
+    try {
+      const result = await postOrdersApi(
+        'checkout',
+        { productId, quantity, paymentMethod, promoCode },
+        token,
+      )
+
+      const newOrder = {
+      id: `RB-${result.id}`,
       tanggal: new Date().toLocaleDateString('id-ID', {
         day: 'numeric',
         month: 'short',
@@ -86,30 +173,33 @@ function CheckoutPage() {
         {
           nama: makanan.nama || 'Paket Surplus',
           porsi: quantity,
-          harga: subtotal,
+          harga: result.subtotal,
         },
       ],
-      total: total,
+      total: result.totalHarga,
       storeName: makanan.penjual || 'Warung ReBite',
       pickupAddress: 'Bojongsoang, Bandung',
       pickupTime: '16.00–19.00 WIB',
     }
 
-    const existingOrders = JSON.parse(localStorage.getItem('rebite_orders') || '[]')
-    localStorage.setItem('rebite_orders', JSON.stringify([newOrder, ...existingOrders]))
+      const existingOrders = JSON.parse(localStorage.getItem('rebite_orders') || '[]')
+      localStorage.setItem('rebite_orders', JSON.stringify([newOrder, ...existingOrders]))
 
     navigate('/order-ticket', {
       state: {
         order: newOrder,
         makanan,
         quantity,
-        subtotal,
-        serviceFee,
-        discount,
-        total,
+        subtotal: result.subtotal,
+        serviceFee: result.serviceFee,
+        discount: result.discount,
+        total: result.totalHarga,
         paymentMethod,
       },
-    })
+      })
+    } catch (error) {
+      setMessage(error.message || 'Tidak dapat terhubung ke backend.')
+    }
   }
 
   return (
@@ -119,6 +209,48 @@ function CheckoutPage() {
         <h1>Checkout</h1>
         <p>Selangkah lagi menuju makanan favoritmu.</p>
       </header>
+
+      <section className="checkout-card checkout-budget-card" aria-labelledby="budget-recommendation-title">
+        <h2 id="budget-recommendation-title">Pilih paket sesuai budget</h2>
+        <p className="checkout-budget-description">
+          AI akan memilih paket dari katalog yang sesuai dengan budget dan stok.
+        </p>
+        <form className="checkout-budget-form" onSubmit={handleBudgetRecommendation}>
+          <label htmlFor="budget-amount">Budget kamu</label>
+          <div className="checkout-budget-controls">
+            <input
+              id="budget-amount"
+              type="number"
+              min="1"
+              step="1"
+              value={budget}
+              onChange={(event) => setBudget(event.target.value)}
+              placeholder="Contoh: 30000"
+              required
+            />
+            <button className="button-secondary" type="submit" disabled={isRecommending}>
+              {isRecommending ? 'Mencari...' : 'Cari rekomendasi'}
+            </button>
+          </div>
+        </form>
+        {budgetMessage && <p className="checkout-budget-message" role="status">{budgetMessage}</p>}
+        {budgetRecommendations.length > 0 && (
+          <div className="checkout-budget-results">
+            {budgetRecommendations.map((recommendation) => (
+              <article className="checkout-budget-result" key={recommendation.id}>
+                <div>
+                  <h3>{recommendation.nama}</h3>
+                  <p>{recommendation.quantity} paket · {recommendation.kategori} · Rp{formatRupiah(recommendation.estimatedTotal)}</p>
+                  <p>{recommendation.reason}</p>
+                </div>
+                <button type="button" className="button-secondary" onClick={() => chooseRecommendation(recommendation)}>
+                  Pilih
+                </button>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
 
       <form className="checkout-layout" onSubmit={handlePayment}>
         <section className="checkout-card">
@@ -270,10 +402,7 @@ function CheckoutPage() {
           >
             Bayar Sekarang
           </button>
-
-          <p className="checkout-note">
-            Ini merupakan simulasi pembayaran untuk proyek ReBite.
-          </p>
+          {message && <p className="checkout-message" role="alert">{message}</p>}
         </aside>
       </form>
     </main>
