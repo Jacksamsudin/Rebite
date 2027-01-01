@@ -7,6 +7,7 @@ import {
   Navigate,
 } from 'react-router-dom';
 
+import Register from './pages/Register';
 import Login from './pages/Login';
 import CheckoutPage from './pages/CheckoutPage';
 import OrderTicket from './pages/OrderTicket';
@@ -82,6 +83,7 @@ function App() {
         />
 
         <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
 
         <Route
           path="/beranda"
