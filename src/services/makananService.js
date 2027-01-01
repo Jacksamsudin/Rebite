@@ -1,5 +1,4 @@
-const API_URL = 'http://localhost:3000/products';
-
+const API_URL = 'http://localhost:3000/api/products';
 export async function getDaftarMakanan() {
   const response = await fetch(API_URL);
 
@@ -17,11 +16,21 @@ export async function getDaftarMakanan() {
 }
 
 export async function getMakananById(id) {
-  const daftarMakanan = await getDaftarMakanan();
+  if (!id) {
+    throw new Error('ID makanan tidak ditemukan.');
+  }
 
-  return (
-    daftarMakanan.find(
-      (makanan) => String(makanan.id) === String(id)
-    ) ?? null
+  const response = await fetch(
+    `${API_URL}/${encodeURIComponent(id)}`
   );
+
+  if (response.status === 404) {
+    throw new Error('Makanan tidak ditemukan.');
+  }
+
+  if (!response.ok) {
+    throw new Error('Gagal mengambil detail makanan.');
+  }
+
+  return await response.json();
 }

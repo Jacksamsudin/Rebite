@@ -150,7 +150,18 @@ function DetailMakanan() {
   }
 
   const harga = Number(makanan.harga);
+  const hargaNormal = Number(makanan.hargaNormal);
   const stok = Number(makanan.stok);
+
+  const memilikiDiskon =
+    Number.isFinite(harga) &&
+    Number.isFinite(hargaNormal) &&
+    hargaNormal > harga &&
+    harga >= 0;
+
+  const persentaseDiskon = memilikiDiskon
+    ? Math.round(((hargaNormal - harga) / hargaNormal) * 100)
+    : 0;
 
   const stokTersedia =
     makanan.isAvailable &&
@@ -158,8 +169,8 @@ function DetailMakanan() {
     stok > 0;
 
   const gambar =
-    gambarMakanan[makanan.id] ||
     makanan.gambar ||
+    gambarMakanan[makanan.id] ||
     '/hero.png';
 
   return (
@@ -186,8 +197,14 @@ function DetailMakanan() {
               }}
             />
 
-            {!stokTersedia && (
+            {memilikiDiskon && (
               <span className="detail-discount">
+                Hemat {persentaseDiskon}%
+              </span>
+            )}
+
+            {!stokTersedia && (
+              <span className="detail-stock-badge">
                 Stok Habis
               </span>
             )}
@@ -208,7 +225,19 @@ function DetailMakanan() {
             </p>
 
             <div className="detail-prices">
+              {memilikiDiskon && (
+                <span className="detail-original-price">
+                  {formatRupiah(hargaNormal)}
+                </span>
+              )}
+
               <strong>{formatRupiah(harga)}</strong>
+
+              {memilikiDiskon && (
+                <span className="detail-saving">
+                  Hemat {formatRupiah(hargaNormal - harga)}
+                </span>
+              )}
             </div>
 
             <p className="detail-stock">

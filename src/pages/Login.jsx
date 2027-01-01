@@ -1,7 +1,7 @@
 
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { loginUser } from '../services/authService';
+import { Link, useNavigate } from 'react-router-dom';
 import '../styles/Login.css';
 
 function Login() {
@@ -103,7 +103,7 @@ function Login() {
           </button>
 
           <p className="login-register">
-            Belum punya akun? <a href="/register">Daftar di sini</a>
+            Belum punya akun? <Link to="/register">Daftar di sini</Link>
           </p>
         </form>
       </section>

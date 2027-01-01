@@ -370,3 +370,55 @@ width: min(100% - 32px, 1000px);
     width: 100%;
   }
 }
+
+/* Informasi harga dan diskon */
+.detail-prices {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    margin: 18px 0;
+}
+
+.detail-original-price {
+    color: #999;
+    font-size: 15px;
+    text-decoration: line-through;
+}
+
+.detail-prices strong {
+    color: #e45b3c;
+    font-size: 26px;
+    font-weight: 800;
+}
+
+.detail-saving {
+    color: #24834a;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.detail-image {
+    position: relative;
+}
+
+.detail-discount,
+.detail-stock-badge {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    padding: 8px 12px;
+    border-radius: 7px;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.detail-discount {
+    background: #e45b3c;
+}
+
+.detail-stock-badge {
+    top: 52px;
+    background: #555;
+}

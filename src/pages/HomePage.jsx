@@ -1,8 +1,10 @@
+
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Navbar from '../components/navbar';
-import { getDaftarMakanan } from '../services/makananservice';
+import { getDaftarMakanan } from '../services/makananService.js';
 import '../styles/HomePage.css';
+
 import paketBento from '../assets/Paket bento.jpeg';
 import rotiPastri from '../assets/Roti dan pastri.jpeg';
 import saladBuah from '../assets/Salad Buah.jpeg';
@@ -15,12 +17,17 @@ const gambarMakanan = {
     'Nasi Ayam': nasiAyam,
 };
 
-const formatRupiah = (harga) =>
-    new Intl.NumberFormat('id-ID', {
+const formatRupiah = (harga) => {
+    const nilai = Number(harga);
+
+    if (!Number.isFinite(nilai)) return 'Harga belum tersedia';
+
+    return new Intl.NumberFormat('id-ID', {
         style: 'currency',
         currency: 'IDR',
         maximumFractionDigits: 0,
-    }).format(harga);
+    }).format(nilai);
+};
 
 function HomePage() {
     const [kataKunci, setKataKunci] = useState('');
@@ -39,9 +46,7 @@ function HomePage() {
                 const data = await getDaftarMakanan();
                 setDaftarMakanan(data);
             } catch (err) {
-                setError(
-                    err.message || 'Gagal mengambil data makanan.'
-                );
+                setError(err.message || 'Gagal mengambil data makanan.');
             } finally {
                 setLoading(false);
             }
@@ -58,7 +63,7 @@ function HomePage() {
     ];
 
     const makananDitampilkan = daftarMakanan.filter((makanan) => {
-        const cocokNama = makanan.nama
+        const cocokNama = (makanan.nama || '')
             .toLowerCase()
             .includes(kataKunci.toLowerCase());
 
@@ -108,9 +113,13 @@ function HomePage() {
             <section className="home-food-section" id="daftar-makanan">
                 <div className="home-section-heading">
                     <div>
-                        <span className="home-section-label">PILIHAN HARI INI</span>
+                        <span className="home-section-label">
+                            PILIHAN HARI INI
+                        </span>
                         <h2>Temukan makananmu</h2>
-                        <p>Makanan favorit dengan harga yang lebih bersahabat.</p>
+                        <p>
+                            Makanan favorit dengan harga yang lebih bersahabat.
+                        </p>
                     </div>
                 </div>
 
@@ -157,48 +166,97 @@ function HomePage() {
                     </div>
                 ) : (
                     <div className="home-food-grid">
-                        {makananDitampilkan.map((makanan) => (
-                            <article className="home-food-card" key={makanan.id}>
-                                <div className="home-food-image">
-                                    <img
-                                        src={gambarMakanan[makanan.nama]}
-                                        alt={makanan.nama}
-                                    />
-                                    <span className="home-discount">
-                                        Hemat {Math.round(
-                                            (1 - makanan.hargaDiskon / makanan.hargaNormal) * 100
-                                        )}%
-                                    </span>
-                                </div>
+                        {makananDitampilkan.map((makanan) => {
+                            const gambar =
+                                makanan.gambar ||
+                                gambarMakanan[makanan.nama] ||
+                                '/hero.png';
 
-                                <div className="home-food-info">
-                                    <span className="home-food-category">
-                                        {makanan.kategori}
-                                    </span>
-                                    <h3>{makanan.nama}</h3>
-                                    <p className="home-food-location">
-                                        {makanan.lokasi}
-                                    </p>
+                            const harga = Number(makanan.harga);
+                            const hargaNormal = Number(makanan.hargaNormal);
 
-                                    <div className="home-food-prices">
-                                        <strong>{formatRupiah(makanan.hargaDiskon)}</strong>
-                                        <del>{formatRupiah(makanan.hargaNormal)}</del>
+                            const memilikiDiskon =
+                                Number.isFinite(harga) &&
+                                Number.isFinite(hargaNormal) &&
+                                hargaNormal > harga &&
+                                harga >= 0;
+
+                            const persentaseDiskon = memilikiDiskon
+                                ? Math.round(
+                                    ((hargaNormal - harga) / hargaNormal) * 100
+                                )
+                                : 0;
+
+                            const tersedia =
+                                makanan.isAvailable &&
+                                Number(makanan.stok) > 0;
+
+                            return (
+                                <article
+                                    className="home-food-card"
+                                    key={makanan.id}
+                                >
+                                    <div className="home-food-image">
+                                        <img
+                                            src={gambar}
+                                            alt={makanan.nama}
+                                            onError={(event) => {
+                                                event.currentTarget.src = '/hero.png';
+                                            }}
+                                        />
+
+                                        {memilikiDiskon && (
+                                            <span className="home-discount">
+                                                Hemat {persentaseDiskon}%
+                                            </span>
+                                        )}
+
+                                        {!tersedia && (
+                                            <span className="home-discount">
+                                                Stok Habis
+                                            </span>
+                                        )}
                                     </div>
 
-                                    <Link
-                                        to={`/detail-makanan?id=${makanan.id}`}
-                                        state={{ makanan }}
-                                        className="home-detail-button"
-                                    >
-                                        Lihat Detail
-                                    </Link>
-                                </div>
-                            </article>
-                        ))}
+                                    <div className="home-food-info">
+                                        <span className="home-food-category">
+                                            {makanan.kategori}
+                                        </span>
+
+                                        <h3>{makanan.nama}</h3>
+
+                                        <p className="home-food-location">
+                                            {makanan.alamatToko ||
+                                                'Lokasi belum tersedia'}
+                                        </p>
+
+                                        <div className="home-food-prices">
+                                            {memilikiDiskon && (
+                                                <span className="home-original-price">
+                                                    {formatRupiah(hargaNormal)}
+                                                </span>
+                                            )}
+
+                                            <strong>
+                                                {formatRupiah(harga)}
+                                            </strong>
+                                        </div>
+
+                                        <Link
+                                            to={`/detail-makanan?id=${makanan.id}`}
+                                            state={{ makanan }}
+                                            className="home-detail-button"
+                                        >
+                                            Lihat Detail
+                                        </Link>
+                                    </div>
+                                </article>
+                            );
+                        })}
                     </div>
                 )}
 
-                {makananDitampilkan.length === 0 && (
+                {!loading && !error && makananDitampilkan.length === 0 && (
                     <p className="home-empty">
                         Makanan tidak ditemukan. Coba kata kunci lain.
                     </p>
@@ -209,7 +267,9 @@ function HomePage() {
                 <a href="/" className="home-logo">
                     Re<span>Bite</span>
                 </a>
-                <p>Makan lebih hemat, selamatkan lebih banyak makanan.</p>
+                <p>
+                    Makan lebih hemat, selamatkan lebih banyak makanan.
+                </p>
             </footer>
         </main>
     );

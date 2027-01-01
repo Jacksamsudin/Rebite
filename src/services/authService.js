@@ -47,3 +47,35 @@ export async function getCurrentUser(token) {
 
   return data;
 }
+
+export async function registerUser(nama, email, telepon, password) {
+  const response = await fetch(`${API_BASE_URL}/auth/register`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      nama,
+      email,
+      telepon,
+      password,
+    }),
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    const message = Array.isArray(data.message)
+      ? data.message.join(', ')
+      : data.message;
+
+    throw new Error(message || 'Registrasi gagal. Silakan coba kembali.');
+  }
+
+  if (!data.accessToken) {
+    throw new Error('Server tidak memberikan access token.');
+  }
+
+  return data;
+}
+

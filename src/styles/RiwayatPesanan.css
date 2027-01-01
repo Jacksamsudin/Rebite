@@ -308,3 +308,118 @@
 .btn-cancel-order:hover {
   background-color: #FAD2CF;
 }
+
+
+/* =====================================
+   THUMBNAIL MAKANAN RIWAYAT PESANAN
+===================================== */
+
+.pesanan-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 0;
+    border-bottom: 1px solid #e8ebe8;
+}
+
+.pesanan-item-info {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+}
+
+.pesanan-item-image {
+    width: 82px;
+    height: 82px;
+    flex-shrink: 0;
+    object-fit: cover;
+    border-radius: 12px;
+    background: #f1f3f0;
+}
+
+.pesanan-item-name {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.pesanan-item-name strong {
+    color: #26372c;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.pesanan-item-name small {
+    color: #858585;
+    font-size: 13px;
+}
+
+.pesanan-item-price {
+    flex-shrink: 0;
+    color: #26372c;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+/* =====================================
+   GAMBAR PADA MODAL DETAIL
+===================================== */
+
+.modal-item-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+}
+
+.modal-item-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.modal-item-image {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    object-fit: cover;
+    border-radius: 8px;
+    background: #f1f3f0;
+}
+
+.modal-item-info span {
+    font-size: 13px;
+    color: #333;
+}
+
+/* =====================================
+   RESPONSIVE MOBILE
+===================================== */
+
+@media (max-width: 600px) {
+    .pesanan-item {
+        gap: 10px;
+    }
+
+    .pesanan-item-image {
+        width: 65px;
+        height: 65px;
+    }
+
+    .pesanan-item-name strong {
+        font-size: 13px;
+    }
+
+    .pesanan-item-price {
+        font-size: 13px;
+    }
+
+    .modal-item-image {
+        width: 42px;
+        height: 42px;
+    }
+}
