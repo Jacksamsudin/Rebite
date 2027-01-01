@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Navbar from '../components/navbar';
 import { getDaftarMakanan } from '../services/makananService.js';
+import { getRekomendasiAI } from '../services/aiService.js';
 import '../styles/HomePage.css';
 
 import paketBento from '../assets/Paket bento.jpeg';
@@ -37,6 +38,10 @@ function HomePage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
+    const [rekomendasiAI, setRekomendasiAI] = useState([]);
+    const [loadingAI, setLoadingAI] = useState(true);
+    const [errorAI, setErrorAI] = useState('');
+
     useEffect(() => {
         async function ambilMakanan() {
             try {
@@ -53,6 +58,26 @@ function HomePage() {
         }
 
         ambilMakanan();
+    }, []);
+
+    useEffect(() => {
+        async function ambilRekomendasiAI() {
+            try {
+                setLoadingAI(true);
+                setErrorAI('');
+
+                const data = await getRekomendasiAI();
+                setRekomendasiAI(data);
+            } catch (err) {
+                setErrorAI(
+                    err.message || 'Gagal mengambil rekomendasi AI.'
+                );
+            } finally {
+                setLoadingAI(false);
+            }
+        }
+
+        ambilRekomendasiAI();
     }, []);
 
     const kategori = [
@@ -109,7 +134,109 @@ function HomePage() {
                     </div>
                 </div>
             </section>
+            <section className="home-ai-section">
+                <div className="home-section-heading">
+                    <div>
+                        <span className="home-section-label">
+                            ✨ REKOMENDASI CERDAS
+                        </span>
+                        <h2>Rekomendasi AI untukmu</h2>
+                        <p>
+                            Pilihan makanan hemat yang dipilih oleh ReBite AI.
+                        </p>
+                    </div>
+                </div>
 
+                {loadingAI ? (
+                    <p role="status">AI sedang memilih makanan terbaik...</p>
+                ) : errorAI ? (
+                    <p role="alert">{errorAI}</p>
+                ) : rekomendasiAI.length === 0 ? (
+                    <p className="home-empty">
+                        Belum ada rekomendasi makanan saat ini.
+                    </p>
+                ) : (
+                    <div className="home-food-grid">
+                        {rekomendasiAI.map((makanan) => {
+                            const gambar =
+                                makanan.gambar ||
+                                gambarMakanan[makanan.nama] ||
+                                '/hero.png';
+
+                            const harga = Number(makanan.harga);
+                            const hargaNormal = Number(makanan.hargaNormal);
+
+                            const memilikiDiskon =
+                                Number.isFinite(harga) &&
+                                Number.isFinite(hargaNormal) &&
+                                hargaNormal > harga;
+
+                            const persentaseDiskon = memilikiDiskon
+                                ? Math.round(
+                                    ((hargaNormal - harga) / hargaNormal) * 100
+                                )
+                                : 0;
+
+                            return (
+                                <article
+                                    className="home-food-card"
+                                    key={makanan.id}
+                                >
+                                    <div className="home-food-image">
+                                        <img
+                                            src={gambar}
+                                            alt={makanan.nama}
+                                            onError={(event) => {
+                                                event.currentTarget.src = '/hero.png';
+                                            }}
+                                        />
+
+                                        {memilikiDiskon && (
+                                            <span className="home-discount">
+                                                Hemat {persentaseDiskon}%
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <div className="home-food-info">
+                                        <span className="home-food-category">
+                                            {makanan.kategori}
+                                        </span>
+
+                                        <h3>{makanan.nama}</h3>
+
+                                        <p className="home-food-location">
+                                            {makanan.namaToko}
+                                        </p>
+
+                                        <div className="home-food-prices">
+                                            {memilikiDiskon && (
+                                                <span className="home-original-price">
+                                                    {formatRupiah(hargaNormal)}
+                                                </span>
+                                            )}
+
+                                            <strong>{formatRupiah(harga)}</strong>
+                                        </div>
+
+                                        <p className="home-ai-reason">
+                                            ✨ {makanan.reason}
+                                        </p>
+
+                                        <Link
+                                            to={`/detail-makanan?id=${makanan.id}`}
+                                            state={{ makanan }}
+                                            className="home-detail-button"
+                                        >
+                                            Lihat Detail
+                                        </Link>
+                                    </div>
+                                </article>
+                            );
+                        })}
+                    </div>
+                )}
+            </section>
             <section className="home-food-section" id="daftar-makanan">
                 <div className="home-section-heading">
                     <div>

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   Param,
   ParseIntPipe,
   Post,
@@ -13,8 +14,12 @@ import { FoodInformationDto } from '../products/dto/food-information.dto';
 export class AiController {
   constructor(
     private readonly aiService: AiService,
-  ) {}
 
+  ) { }
+  @Get('recommendations')
+  async getRecommendations() {
+    return this.aiService.getRecommendations();
+  }
   @Post('foods/:id/information')
   async getFoodInformation(
     @Param('id', ParseIntPipe) id: number,

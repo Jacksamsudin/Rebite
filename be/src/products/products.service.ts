@@ -13,6 +13,29 @@ export class ProductsService {
   ) {}
 
   // Mengambil seluruh daftar makanan untuk Beranda
+    async getProductsForRecommendation() {
+    return this.prisma.product.findMany({
+      where: {
+        isAvailable: true,
+        stok: {
+          gt: 0,
+        },
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+      select: {
+        id: true,
+        nama: true,
+        deskripsi: true,
+        harga: true,
+        hargaNormal: true,
+        stok: true,
+        kategori: true,
+        namaToko: true,
+      },
+    });
+  }
   async getAllProducts() {
     return this.prisma.product.findMany({
       where: {

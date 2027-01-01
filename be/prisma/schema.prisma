@@ -19,13 +19,11 @@ model User {
   orders    Order[]
 }
 
-
 model Product {
   id          Int         @id @default(autoincrement())
   nama        String
   deskripsi   String      @default("")
   harga       Int
-  hargaNormal Int?
   stok        Int         @default(0)
   kategori    String
   gambar      String      @default("")
@@ -34,12 +32,12 @@ model Product {
   isAvailable Boolean     @default(true)
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
+  hargaNormal Int?
   orderItems  OrderItem[]
 
   @@index([kategori])
   @@index([isAvailable])
 }
-
 
 model Order {
   id          Int         @id @default(autoincrement())

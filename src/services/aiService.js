@@ -39,3 +39,17 @@ export async function tanyaAI(productId, question) {
 
   return result;
 }
+
+export async function getRekomendasiAI() {
+  const response = await fetch(`${API_URL}/recommendations`);
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      result.message || 'Gagal mengambil rekomendasi AI.'
+    );
+  }
+
+  return result.recommendations || [];
+}
