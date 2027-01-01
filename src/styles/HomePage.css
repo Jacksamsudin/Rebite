@@ -471,3 +471,21 @@
     font-size: 12px;
     font-weight: 700;
 }
+
+/* AI Recommendation */
+.home-ai-section {
+    padding: 48px 7%;
+    background: #E7F3EA;
+    border-radius: 16px;
+    margin: 40px 7%;
+}
+
+.home-ai-reason {
+    margin: 14px 0;
+    padding: 12px;
+    background: #F1F8F2;
+    border-radius: 8px;
+    color: #176B45;
+    font-size: 13px;
+    line-height: 1.6;
+}
