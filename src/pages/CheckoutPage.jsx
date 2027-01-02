@@ -1,37 +1,12 @@
-import { useState } from 'react'
+import { hitungCheckout } from '../services/checkout'
+import { requestApi } from '../services/api'
+import { getMakananById } from '../services/makananService'
+import { useState, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import '../styles/CheckoutPage.css'
 
 function formatRupiah(harga) {
   return Number(harga || 0).toLocaleString('id-ID')
-}
-
-async function postOrdersApi(path, body, token) {
-  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api'
-  const requestOptions = {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify(body),
-  }
-  let response = await fetch(`${apiBaseUrl}/orders/${path}`, requestOptions)
-  if (response.status === 404 && apiBaseUrl.endsWith('/api')) {
-    response = await fetch(
-      `${apiBaseUrl.slice(0, -4)}/orders/${path}`,
-      requestOptions,
-    )
-  }
-
-  const result = await response.json().catch(() => ({}))
-  if (!response.ok) {
-    const errorMessage = Array.isArray(result.message)
-      ? result.message.join(', ')
-      : result.message
-    throw new Error(errorMessage || 'Permintaan Checkout gagal. Silakan coba lagi.')
-  }
-  return result
 }
 
 function CheckoutPage() {
@@ -49,13 +24,36 @@ function CheckoutPage() {
   const [budgetMessage, setBudgetMessage] = useState('')
   const [isRecommending, setIsRecommending] = useState(false)
 
+  const paying = useRef(false)
+  const [isPaying, setIsPaying] = useState(false)
+  const [loading, setLoading] = useState(Boolean(location.state?.makanan?.id))
+
+  useEffect(() => {
+    const item = location.state?.makanan
+    if (!item?.id) return
+    let active = true
+    getMakananById(item.id)
+      .then(product => {
+        if (active) setMakanan({ ...product, foto: product.gambar || item.foto })
+      })
+      .catch(error => {
+        if (active) {
+          setMakanan(null)
+          setMessage(error.message)
+        }
+      })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [location.state])
+
+  if (loading) return <p>Memeriksa harga dan stok...</p>
   if (!makanan) {
     return (
       <main className="checkout-page">
         <header className="checkout-heading">
           <p className="checkout-eyebrow">REBITE FOOD RESCUE</p>
           <h1>Checkout</h1>
-          <p>Data makanan tidak ditemukan.</p>
+          <p>{message || 'Data makanan tidak ditemukan.'}</p>
         </header>
 
         <button
@@ -71,19 +69,8 @@ function CheckoutPage() {
 
   const stok = Math.max(0, Math.floor(Number(makanan.stok) || 0))
   const hargaNormal = Number(makanan.hargaNormal) || 0
-  const hargaDiskon = Number(makanan.hargaDiskon)
-
-  const harga =
-    Number.isFinite(hargaDiskon) && hargaDiskon >= 0
-      ? hargaDiskon
-      : hargaNormal
-
-  const serviceFee = 1000
-  const subtotal = harga * quantity
-
-  const promoValid = promoCode.trim().toUpperCase() === 'HEMAT10'
-  const discount = promoValid ? Math.round(subtotal * 0.1) : 0
-  const total = subtotal + serviceFee - discount
+  const { harga, serviceFee, subtotal, promoValid, discount, total } =
+    hitungCheckout(makanan, quantity, promoCode)
 
   function handlePromo() {
     if (promoValid) {
@@ -104,10 +91,7 @@ function CheckoutPage() {
     setIsRecommending(true)
     setBudgetMessage('Meminta rekomendasi AI...')
     try {
-      const result = await postOrdersApi(
-        'budget-recommendation',
-        { budget: amount },
-      )
+      const result = await requestApi('/orders/budget-recommendation', 'POST', { budget: amount })
       setBudgetRecommendations(result.recommendations || [])
       setBudgetMessage(result.message || '')
     } catch (error) {
@@ -121,8 +105,6 @@ function CheckoutPage() {
   function chooseRecommendation(recommendation) {
     setMakanan({
       ...recommendation,
-      hargaNormal: recommendation.harga,
-      hargaDiskon: recommendation.harga,
       foto: recommendation.gambar,
       penjual: recommendation.namaToko,
     })
@@ -132,6 +114,7 @@ function CheckoutPage() {
 
   async function handlePayment(event) {
     event.preventDefault()
+    if (paying.current) return
 
     if (stok < 1) {
       setMessage('Maaf, stok makanan sudah habis.')
@@ -154,50 +137,16 @@ function CheckoutPage() {
       return
     }
 
+    paying.current = true
+    setIsPaying(true)
     try {
-      const result = await postOrdersApi(
-        'checkout',
-        { productId, quantity, paymentMethod, promoCode },
-        token,
-      )
-
-      const newOrder = {
-      id: `RB-${result.id}`,
-      tanggal: new Date().toLocaleDateString('id-ID', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      }),
-      status: 'Menunggu Pengambilan',
-      items: [
-        {
-          nama: makanan.nama || 'Paket Surplus',
-          porsi: quantity,
-          harga: result.subtotal,
-        },
-      ],
-      total: result.totalHarga,
-      storeName: makanan.penjual || 'Warung ReBite',
-      pickupAddress: 'Bojongsoang, Bandung',
-      pickupTime: '16.00–19.00 WIB',
-    }
-
-      const existingOrders = JSON.parse(localStorage.getItem('rebite_orders') || '[]')
-      localStorage.setItem('rebite_orders', JSON.stringify([newOrder, ...existingOrders]))
-
-    navigate('/order-ticket', {
-      state: {
-        order: newOrder,
-        makanan,
-        quantity,
-        subtotal: result.subtotal,
-        serviceFee: result.serviceFee,
-        discount: result.discount,
-        total: result.totalHarga,
-        paymentMethod,
-      },
+      const result = await requestApi('/orders/checkout', 'POST', {
+        productId, quantity, paymentMethod, promoCode, expectedPrice: harga,
       })
+      navigate(`/order-ticket?orderId=${result.id}`, { replace: true })
     } catch (error) {
+      paying.current = false
+      setIsPaying(false)
       setMessage(error.message || 'Tidak dapat terhubung ke backend.')
     }
   }
@@ -270,7 +219,7 @@ function CheckoutPage() {
 
             <div className="checkout-product-info">
               <h3>{makanan.nama || 'Nama makanan'}</h3>
-              <p>{makanan.penjual || 'Penjual ReBite'}</p>
+              <p>{makanan.namaToko || 'Penjual ReBite'}</p>
 
               {hargaNormal > harga && (
                 <del>Rp{formatRupiah(hargaNormal)}</del>
@@ -398,9 +347,9 @@ function CheckoutPage() {
           <button
             type="submit"
             className="button-primary"
-            disabled={stok < 1}
+            disabled={isPaying || stok < 1}
           >
-            Bayar Sekarang
+            {isPaying ? 'Memproses...' : 'Bayar Sekarang'}
           </button>
           {message && <p className="checkout-message" role="alert">{message}</p>}
         </aside>

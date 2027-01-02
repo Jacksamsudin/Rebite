@@ -32,8 +32,7 @@ const translations = {
     nameRequired: 'Nama lengkap wajib diisi.',
     emailRequired: 'Email wajib diisi.',
     emailInvalid: 'Format email tidak valid.',
-    phoneRequired: 'Nomor telepon wajib diisi.',
-    phoneInvalid: 'Nomor telepon hanya boleh berisi angka.',
+    phoneInvalid: 'Nomor telepon harus terdiri dari 8 sampai 15 digit.',
     avatarAlt: 'Foto profil pengguna',
     accessibility: 'Aksesibilitas',
     textSize: 'Ukuran Teks',
@@ -74,8 +73,7 @@ const translations = {
     nameRequired: 'Full name is required.',
     emailRequired: 'Email is required.',
     emailInvalid: 'Please enter a valid email address.',
-    phoneRequired: 'Phone number is required.',
-    phoneInvalid: 'Phone number must contain digits only.',
+    phoneInvalid: 'Phone number must contain 8 to 15 digits.',
     avatarAlt: 'User profile photo',
     accessibility: 'Accessibility',
     textSize: 'Text Size',
@@ -222,9 +220,7 @@ function ProfilePage() {
       newErrors.email = t.emailInvalid;
     }
 
-    if (!formData.telepon.trim()) {
-      newErrors.telepon = t.phoneRequired;
-    } else if (!/^\d+$/.test(formData.telepon.trim())) {
+    if (formData.telepon.trim() && !/^\d{8,15}$/.test(formData.telepon.trim())) {
       newErrors.telepon = t.phoneInvalid;
     }
 

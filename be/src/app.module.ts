@@ -1,3 +1,5 @@
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 
@@ -14,8 +16,14 @@ import { AiModule } from './ai/ai.module';
 
 @Module({
   imports: [
+    ThrottlerModule.forRoot([{ ttl: 60000, limit: 100 }]),
     ConfigModule.forRoot({
       isGlobal: true,
+      validate(config) {
+        if (!config.JWT_SECRET?.trim())
+          throw new Error('JWT_SECRET wajib diisi.');
+        return config;
+      },
     }),
     ProductsModule,
     AiModule,
@@ -27,6 +35,6 @@ import { AiModule } from './ai/ai.module';
     OrdersModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

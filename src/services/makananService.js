@@ -1,6 +1,10 @@
-const API_URL = 'http://localhost:3000/api/products';
-export async function getDaftarMakanan() {
-  const response = await fetch(API_URL);
+import { API_URL } from './api';
+
+export async function getDaftarMakanan(page = 1, search = '', kategori = 'Semua') {
+  const query = new URLSearchParams({ page, limit: 20 });
+  if (search.trim()) query.set('search', search.trim());
+  if (kategori !== 'Semua') query.set('kategori', kategori);
+  const response = await fetch(`${API_URL}/products?${query}`);
 
   if (!response.ok) {
     throw new Error('Gagal mengambil daftar makanan.');
@@ -21,7 +25,7 @@ export async function getMakananById(id) {
   }
 
   const response = await fetch(
-    `${API_URL}/${encodeURIComponent(id)}`
+    `${API_URL}/products/${encodeURIComponent(id)}`
   );
 
   if (response.status === 404) {

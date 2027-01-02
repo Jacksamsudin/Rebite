@@ -1,3 +1,4 @@
+import heroImage from '../assets/hero.png';
 
 import { useEffect, useState } from 'react';
 import {
@@ -17,10 +18,10 @@ import rotiPastri from '../assets/Roti dan pastri.jpeg';
 import saladBuah from '../assets/Salad Buah.jpeg';
 
 const gambarMakanan = {
-  1: nasiAyam,
-  2: rotiPastri,
-  3: saladBuah,
-  4: paketBento,
+  'Nasi Ayam': nasiAyam,
+  'Roti dan Pastry': rotiPastri,
+  'Salad Buah': saladBuah,
+  'Paket Bento': paketBento,
 };
 
 function formatRupiah(harga) {
@@ -94,7 +95,7 @@ function DetailMakanan() {
 
   const onPesan = (item) => {
     navigate('/checkout', {
-      state: { makanan: item },
+      state: { makanan: { ...item, foto: item.gambar || gambarMakanan[item.nama] } },
     });
   };
 
@@ -111,7 +112,7 @@ function DetailMakanan() {
         pertanyaan
       );
 
-      setJawabanAI(result.answer);
+      setJawabanAI(result);
     } catch (err) {
       setErrorAI(
         err.message || 'Gagal mendapatkan jawaban AI.'
@@ -170,8 +171,8 @@ function DetailMakanan() {
 
   const gambar =
     makanan.gambar ||
-    gambarMakanan[makanan.id] ||
-    '/hero.png';
+    gambarMakanan[makanan.nama] ||
+    heroImage;
 
   return (
     <>
@@ -193,7 +194,7 @@ function DetailMakanan() {
               alt={makanan.nama}
               className="detail-food-image"
               onError={(event) => {
-                event.currentTarget.src = '/hero.png';
+                event.currentTarget.src = heroImage;
               }}
             />
 
@@ -331,8 +332,8 @@ function DetailMakanan() {
 
           {jawabanAI && (
             <div className="detail-ai-answer" aria-live="polite">
-              <h3>Jawaban AI Rebite</h3>
-              <p>{jawabanAI}</p>
+              <h3>{jawabanAI.source === 'ai' ? 'Jawaban AI Rebite' : 'Deskripsi katalog (tanpa AI)'}</h3>
+              <p>{jawabanAI.answer}</p>
             </div>
           )}
         </section>

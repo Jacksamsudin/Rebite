@@ -81,7 +81,8 @@ function App() {
           element={<Navigate to="/login" replace />}
         />
 
-        <Route path="/login" element={<Login />} />
+        <Route path="/login" element={<Login key="login" />} />
+        <Route path="/register" element={<Login key="register" register />} />
 
         <Route
           path="/beranda"

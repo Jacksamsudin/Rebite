@@ -1,20 +1,48 @@
-import { useLocation, useNavigate } from "react-router-dom";
-import "../styles/OrderTicket.css";
-import qrDemo from "../assets/qr-demo.png";
+import { useState, useEffect } from 'react';
+import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import { requestApi } from '../services/api';
+import '../styles/OrderTicket.css';
 
 function OrderTicket() {
-    const location = useLocation();
-    const navigate = useNavigate();
+    const [params] = useSearchParams();
+    return <TicketContent key={params.toString()} orderId={Number(params.get('orderId'))} ticketId={Number(params.get('ticketId'))} />;
+}
 
-    const order = location.state?.order || {
-        id: "RB-20261024-001",
-        productName: "Paket Makanan Surplus",
-        storeName: "Warung ReBite",
-        quantity: 2,
-        total: 24000,
-        pickupAddress: "Bojongsoang, Bandung",
-        pickupTime: "16.00–19.00 WIB",
-    };
+function TicketContent({ orderId, ticketId }) {
+    const navigate = useNavigate();
+    const [ticket, setTicket] = useState(null);
+    const [error, setError] = useState('');
+
+    useEffect(() => {
+        let active = true;
+        async function loadTicket() {
+            if (Number.isSafeInteger(ticketId) && ticketId > 0) {
+                return requestApi(`/tickets/${ticketId}`);
+            }
+            if (Number.isSafeInteger(orderId) && orderId > 0) {
+                return requestApi('/tickets', 'POST', { orderId });
+            }
+            throw new Error('Pilih pesanan melalui riwayat untuk membuka tiket.');
+        }
+        loadTicket().then(data => {
+            if (active) setTicket(data);
+        }).catch(err => {
+            if (active) setError(err.message);
+        });
+        return () => { active = false; };
+    }, [ticketId, orderId]);
+
+    if (!ticket) return (
+        <main className="ticket-page">
+            <div className="ticket-container">
+                <p role="status">{error || 'Memuat tiket...'}</p>
+                <Link to="/riwayat-pesanan">Lihat Riwayat Pesanan</Link>
+            </div>
+        </main>
+    );
+    const order = ticket.order;
+    const store = order.items[0]?.product;
+    const canClaim = ticket.status === 'ACTIVE' && order.status === 'PAID';
 
     function formatRupiah(price) {
         return new Intl.NumberFormat("id-ID", {
@@ -42,8 +70,7 @@ function OrderTicket() {
                 <h1>Pesanan Berhasil!</h1>
 
                 <p className="ticket-description">
-                    Tunjukkan QR Code ini kepada staf gerai
-                    saat mengambil makananmu.
+                    {canClaim ? 'Tunjukkan QR Code ini kepada staf gerai saat mengambil makananmu.' : 'Tiket ini tidak dapat diklaim lagi.'}
                 </p>
 
                 <section
@@ -60,49 +87,53 @@ function OrderTicket() {
                         </div>
 
                         <span className="ticket-status">
-                            Tiket Demo
+                            {ticket.status}
                         </span>
                     </div>
 
                     <div className="ticket-product">
                         <div>
-                            <h2>{order.items ? order.items[0].nama : order.productName}</h2>
-                            <p>{order.storeName}</p>
-                            <p>{order.items ? order.items[0].porsi : order.quantity} porsi</p>
+                            {order.items.map(item => (
+                                <div key={item.id}>
+                                    <h2>{item.namaProduk}</h2>
+                                    <p>{item.product?.namaToko}</p>
+                                    <p>{item.jumlah} porsi</p>
+                                </div>
+                            ))}
                         </div>
 
                         <strong>
-                            {formatRupiah(order.total)}
+                            {formatRupiah(order.totalHarga)}
                         </strong>
                     </div>
 
-                    <div className="ticket-qr">
+                    {canClaim && <div className="ticket-qr">
                         <img
-                            src={qrDemo}
+                            src={ticket.qrCode}
                             alt={`QR Code klaim pesanan ${order.id}`}
                             width="190"
                             height="190"
                         />
 
                         <p>KODE KLAIM</p>
-                        <h3>{order.id}</h3>
+                        <h3 style={{ overflowWrap: 'anywhere' }}>{ticket.kode}</h3>
 
                         <p className="ticket-qr-note">
                             Simpan kode ini untuk proses pengambilan.
                         </p>
-                    </div>
+                    </div>}
 
                     <div className="ticket-divider" />
 
                     <div className="ticket-info">
                         <div>
                             <span>Lokasi pengambilan</span>
-                            <strong>{order.pickupAddress}</strong>
+                            <strong>{store?.alamatToko || 'Alamat belum tersedia'}</strong>
                         </div>
 
                         <div>
-                            <span>Waktu pengambilan</span>
-                            <strong>{order.pickupTime}</strong>
+                            <span>Nomor pesanan</span>
+                            <strong>RB-{order.id}</strong>
                         </div>
                     </div>
                 </section>

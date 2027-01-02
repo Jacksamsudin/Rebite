@@ -1,0 +1,320 @@
+{
+  "environment": "Temporary PostgreSQL on loopback. Synthetic data only.",
+  "log": [
+    {
+      "test": "PostgreSQL",
+      "result": "18.7 loopback, 3 migrations, Nest target verified"
+    },
+    {
+      "test": "GET /docs-json",
+      "result": 200
+    },
+    {
+      "test": "OpenAPI",
+      "result": "25 operations with documented 2xx"
+    },
+    {
+      "test": "POST /auth/register",
+      "result": 201
+    },
+    {
+      "test": "POST /auth/login",
+      "result": 200
+    },
+    {
+      "test": "POST /auth/register",
+      "result": 201
+    },
+    {
+      "test": "POST /auth/login",
+      "result": 200
+    },
+    {
+      "test": "POST /auth/register",
+      "result": 201
+    },
+    {
+      "test": "POST /auth/login",
+      "result": 200
+    },
+    {
+      "test": "POST /products",
+      "result": 403
+    },
+    {
+      "test": "Admin",
+      "result": "initially none, only synthetic account in test process"
+    },
+    {
+      "test": "No token",
+      "result": "19 protected operations: 401"
+    },
+    {
+      "test": "POST /products",
+      "result": 403
+    },
+    {
+      "test": "PATCH /products/1",
+      "result": 403
+    },
+    {
+      "test": "DELETE /products/1",
+      "result": 403
+    },
+    {
+      "test": "POST /tickets/verify",
+      "result": 403
+    },
+    {
+      "test": "Swagger POST /api/products",
+      "result": 201
+    },
+    {
+      "test": "Swagger GET /api/products/1",
+      "result": 200
+    },
+    {
+      "test": "Swagger PATCH /api/products/1",
+      "result": 200
+    },
+    {
+      "test": "GET /products?search=Roti&page=1&limit=10",
+      "result": 200
+    },
+    {
+      "test": "GET /users/me",
+      "result": 200
+    },
+    {
+      "test": "PATCH /users/me",
+      "result": 200
+    },
+    {
+      "test": "GET /users/me",
+      "result": 200
+    },
+    {
+      "test": "Browser profile",
+      "result": "edited and reloaded, phone cleared"
+    },
+    {
+      "test": "/information",
+      "result": "ai"
+    },
+    {
+      "test": "/budget-recommendation",
+      "result": "ai"
+    },
+    {
+      "test": "Checkout SQL",
+      "result": "1 PAID order, 2 items, price 10000, promo 2000, fee 1000, total 19000, stock 9 to 7"
+    },
+    {
+      "test": "GET /tickets/1",
+      "result": 200
+    },
+    {
+      "test": "QR",
+      "result": "PNG unchanged after reload, one ticket"
+    },
+    {
+      "test": "/me/ai-summary",
+      "result": "ai"
+    },
+    {
+      "test": "GET /order-history/me",
+      "result": 200
+    },
+    {
+      "test": "GET /order-history/me",
+      "result": 200
+    },
+    {
+      "test": "GET /order-history/1",
+      "result": 404
+    },
+    {
+      "test": "PATCH /order-history/1/cancel",
+      "result": 404
+    },
+    {
+      "test": "GET /order-history/user/2",
+      "result": 403
+    },
+    {
+      "test": "GET /order-history/user/2/ai-summary",
+      "result": 403
+    },
+    {
+      "test": "GET /tickets/1",
+      "result": 403
+    },
+    {
+      "test": "POST /tickets",
+      "result": 403
+    },
+    {
+      "test": "POST /tickets/test/verify",
+      "result": 201
+    },
+    {
+      "test": "Concurrent redemption",
+      "result": "200, 409"
+    },
+    {
+      "test": "Redemption SQL",
+      "result": "USED / COMPLETED, subsequent attempt 409"
+    },
+    {
+      "test": "POST /tickets",
+      "result": 201
+    },
+    {
+      "test": "Logout",
+      "result": "protected profile redirected to login"
+    },
+    {
+      "test": "Swagger DELETE /api/products/1",
+      "result": 200
+    },
+    {
+      "test": "GET /products/1",
+      "result": 404
+    },
+    {
+      "test": "GET /products",
+      "result": 200
+    },
+    {
+      "test": "Soft delete SQL",
+      "result": "row retained, hidden from catalog, order item preserved"
+    }
+  ],
+  "endpoints": [
+    {
+      "method": "GET",
+      "route": "/api",
+      "bearer": false
+    },
+    {
+      "method": "GET",
+      "route": "/api/products",
+      "bearer": false
+    },
+    {
+      "method": "POST",
+      "route": "/api/products",
+      "bearer": true
+    },
+    {
+      "method": "GET",
+      "route": "/api/products/{id}",
+      "bearer": false
+    },
+    {
+      "method": "PATCH",
+      "route": "/api/products/{id}",
+      "bearer": true
+    },
+    {
+      "method": "DELETE",
+      "route": "/api/products/{id}",
+      "bearer": true
+    },
+    {
+      "method": "POST",
+      "route": "/api/ai/foods/{id}/information",
+      "bearer": true
+    },
+    {
+      "method": "GET",
+      "route": "/api/order-history/me",
+      "bearer": true
+    },
+    {
+      "method": "GET",
+      "route": "/api/order-history/me/ai-summary",
+      "bearer": true
+    },
+    {
+      "method": "GET",
+      "route": "/api/order-history/user/{userId}",
+      "bearer": true
+    },
+    {
+      "method": "GET",
+      "route": "/api/order-history/user/{userId}/ai-summary",
+      "bearer": true
+    },
+    {
+      "method": "GET",
+      "route": "/api/order-history/{id}",
+      "bearer": true
+    },
+    {
+      "method": "PATCH",
+      "route": "/api/order-history/{id}/cancel",
+      "bearer": true
+    },
+    {
+      "method": "GET",
+      "route": "/api/tickets/health",
+      "bearer": false
+    },
+    {
+      "method": "POST",
+      "route": "/api/tickets",
+      "bearer": true
+    },
+    {
+      "method": "GET",
+      "route": "/api/tickets/{id}",
+      "bearer": true
+    },
+    {
+      "method": "POST",
+      "route": "/api/tickets/verify",
+      "bearer": true
+    },
+    {
+      "method": "POST",
+      "route": "/api/tickets/test/verify",
+      "bearer": true
+    },
+    {
+      "method": "POST",
+      "route": "/api/auth/register",
+      "bearer": false
+    },
+    {
+      "method": "POST",
+      "route": "/api/auth/login",
+      "bearer": false
+    },
+    {
+      "method": "GET",
+      "route": "/api/auth/me",
+      "bearer": true
+    },
+    {
+      "method": "GET",
+      "route": "/api/users/me",
+      "bearer": true
+    },
+    {
+      "method": "PATCH",
+      "route": "/api/users/me",
+      "bearer": true
+    },
+    {
+      "method": "POST",
+      "route": "/api/orders/checkout",
+      "bearer": true
+    },
+    {
+      "method": "POST",
+      "route": "/api/orders/budget-recommendation",
+      "bearer": true
+    }
+  ]
+}

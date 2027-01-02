@@ -1,3 +1,4 @@
+import heroImage from '../assets/hero.png';
 
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -34,26 +35,38 @@ function HomePage() {
     const [kategoriAktif, setKategoriAktif] = useState('Semua');
 
     const [daftarMakanan, setDaftarMakanan] = useState([]);
+    const [page, setPage] = useState(1);
+    const [hasMore, setHasMore] = useState(false);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
     useEffect(() => {
+        let active = true;
         async function ambilMakanan() {
             try {
                 setLoading(true);
                 setError('');
 
-                const data = await getDaftarMakanan();
-                setDaftarMakanan(data);
+                const data = await getDaftarMakanan(page, kataKunci, kategoriAktif);
+                if (!active) return;
+                setDaftarMakanan(previous => page === 1 ? data : [...previous, ...data]);
+                setHasMore(data.length === 20);
             } catch (err) {
-                setError(err.message || 'Gagal mengambil data makanan.');
+                if (active) setError(err.message || 'Gagal mengambil data makanan.');
             } finally {
-                setLoading(false);
+                if (active) setLoading(false);
             }
         }
 
-        ambilMakanan();
-    }, []);
+        const timer = setTimeout(ambilMakanan, kataKunci ? 250 : 0);
+        return () => { active = false; clearTimeout(timer); };
+    }, [page, kataKunci, kategoriAktif]);
+
+    const diskonTerbesar = daftarMakanan.reduce((terbesar, makanan) => {
+        const { hargaNormal, harga, stok } = makanan;
+        if (stok < 1 || !hargaNormal || harga >= hargaNormal) return terbesar;
+        return Math.max(terbesar, Math.round((hargaNormal - harga) / hargaNormal * 100));
+    }, 0);
 
     const kategori = [
         'Semua',
@@ -61,18 +74,6 @@ function HomePage() {
         'Roti & Kue',
         'Makanan Sehat',
     ];
-
-    const makananDitampilkan = daftarMakanan.filter((makanan) => {
-        const cocokNama = (makanan.nama || '')
-            .toLowerCase()
-            .includes(kataKunci.toLowerCase());
-
-        const cocokKategori =
-            kategoriAktif === 'Semua' ||
-            makanan.kategori === kategoriAktif;
-
-        return cocokNama && cocokKategori;
-    });
 
     return (
         <main className="home-page">
@@ -105,7 +106,7 @@ function HomePage() {
                     <span>🥐</span>
                     <span>🍱</span>
                     <div className="home-hero-badge">
-                        Hemat hingga 50%
+                        {diskonTerbesar ? `Hemat hingga ${diskonTerbesar}%` : 'Makanan surplus'}
                     </div>
                 </div>
             </section>
@@ -129,7 +130,7 @@ function HomePage() {
                         type="search"
                         placeholder="Cari makanan favoritmu..."
                         value={kataKunci}
-                        onChange={(event) => setKataKunci(event.target.value)}
+                        onChange={(event) => { setPage(1); setKataKunci(event.target.value); }}
                         aria-label="Cari makanan"
                     />
                 </label>
@@ -144,7 +145,7 @@ function HomePage() {
                                     ? 'home-category active'
                                     : 'home-category'
                             }
-                            onClick={() => setKategoriAktif(item)}
+                            onClick={() => { setPage(1); setKategoriAktif(item); }}
                             aria-pressed={kategoriAktif === item}
                         >
                             {item}
@@ -166,11 +167,11 @@ function HomePage() {
                     </div>
                 ) : (
                     <div className="home-food-grid">
-                        {makananDitampilkan.map((makanan) => {
+                        {daftarMakanan.map((makanan) => {
                             const gambar =
                                 makanan.gambar ||
                                 gambarMakanan[makanan.nama] ||
-                                '/hero.png';
+                                heroImage;
 
                             const harga = Number(makanan.harga);
                             const hargaNormal = Number(makanan.hargaNormal);
@@ -201,7 +202,7 @@ function HomePage() {
                                             src={gambar}
                                             alt={makanan.nama}
                                             onError={(event) => {
-                                                event.currentTarget.src = '/hero.png';
+                                                event.currentTarget.src = heroImage;
                                             }}
                                         />
 
@@ -256,17 +257,20 @@ function HomePage() {
                     </div>
                 )}
 
-                {!loading && !error && makananDitampilkan.length === 0 && (
+                {!loading && !error && daftarMakanan.length === 0 && (
                     <p className="home-empty">
                         Makanan tidak ditemukan. Coba kata kunci lain.
                     </p>
                 )}
+                {hasMore && !loading && !error && (
+                    <button className="home-detail-button" onClick={() => setPage(page + 1)}>Muat lebih banyak</button>
+                )}
             </section>
 
             <footer className="home-footer">
-                <a href="/" className="home-logo">
+                <Link to="/beranda" className="home-logo">
                     Re<span>Bite</span>
-                </a>
+                </Link>
                 <p>
                     Makan lebih hemat, selamatkan lebih banyak makanan.
                 </p>

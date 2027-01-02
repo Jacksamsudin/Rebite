@@ -1,5 +1,9 @@
+import { rincianPesanan } from '../services/checkout';
+import heroImage from '../assets/hero.png';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
+import { requestApi } from '../services/api';
+import { useState, useEffect } from 'react';
 import Navbar from '../components/navbar';
 import '../styles/RiwayatPesanan.css';
 
@@ -7,9 +11,6 @@ import nasiAyam from '../assets/nasi-ayam.jpeg';
 import paketBento from '../assets/Paket bento.jpeg';
 import rotiPastri from '../assets/Roti dan pastri.jpeg';
 import saladBuah from '../assets/Salad Buah.jpeg';
-
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 
 const gambarMakananFallback = {
   'Nasi Ayam': nasiAyam,
@@ -26,7 +27,7 @@ const getGambarMakanan = (item) => {
   return (
     item.gambar ||
     gambarMakananFallback[item.nama] ||
-    '/hero.png'
+    heroImage
   );
 };
 
@@ -39,8 +40,10 @@ const RiwayatPesanan = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
 
-  const storedUser = JSON.parse(localStorage.getItem('user') || 'null');
-  const userId = storedUser?.id || 1;
+  const [page,setPage] = useState(1);
+  const [hasMore,setHasMore] = useState(false);
+  const [revision,setRevision] = useState(0);
+  const [source,setSource] = useState('');
 
   const mapBackendOrder = (order) => ({
     id: `RB-${order.id}`,
@@ -60,112 +63,59 @@ const RiwayatPesanan = () => {
       gambar:
         item.product?.gambar ||
         gambarMakananFallback[item.namaProduk] ||
-        '/hero.png',
+        heroImage,
     })),
 
-    serviceFee: 0,
-    discount: 0,
+    ...rincianPesanan(order),
     total: order.totalHarga,
-    storeName: order.items?.[0]?.product?.namaToko || 'Warung ReBite',
-    pickupAddress:
-      order.items?.[0]?.product?.alamatToko ||
-      'Bojongsoang, Bandung',
-    pickupTime: '16.00–19.00 WIB',
-    ticketCode: order.ticket?.kode || null,
-    isFromBackend: true,
+    storeName: order.items?.[0]?.product?.namaToko,
+    pickupAddress: order.items?.[0]?.product?.alamatToko,
+    ticketId: order.ticket?.id,
   });
 
-  const fetchOrdersAndAiSummary = useCallback(async () => {
-    setIsLoading(true);
-    setErrorMessage('');
-
-    try {
-      const queryParam = statusFilter
-        ? `?status=${encodeURIComponent(statusFilter)}`
-        : '';
-
-      const [ordersRes, aiRes] = await Promise.all([
-        fetch(
-          `${API_BASE_URL}/order-history/user/${userId}${queryParam}`
-        ),
-        fetch(
-          `${API_BASE_URL}/order-history/user/${userId}/ai-summary`
-        ),
-      ]);
-
-      if (!ordersRes.ok) {
-        throw new Error(
-          `Gagal memuat riwayat pesanan (Status: ${ordersRes.status})`
-        );
-      }
-
-      const ordersJson = await ordersRes.json();
-
-      const backendOrders = (ordersJson.data || []).map(
-        mapBackendOrder
-      );
-
-      const savedLocalOrders = JSON.parse(
-        localStorage.getItem('rebite_orders') || '[]'
-      );
-
-      const filteredLocal = statusFilter
-        ? savedLocalOrders.filter(
-            (order) => order.status?.toUpperCase() === statusFilter
-          )
-        : savedLocalOrders;
-
-      setPesananList([...backendOrders, ...filteredLocal]);
-
-      if (aiRes.ok) {
-        const aiJson = await aiRes.json();
-        setAiSummary(aiJson.aiSummary || '');
-        setAiStats(aiJson.stats || null);
-      }
-    } catch (err) {
-      setErrorMessage(
-        'Tidak dapat terhubung ke server backend. Menampilkan data lokal.'
-      );
-
-      const savedLocalOrders = JSON.parse(
-        localStorage.getItem('rebite_orders') || '[]'
-      );
-
-      setPesananList(
-        statusFilter
-          ? savedLocalOrders.filter(
-              (order) => order.status?.toUpperCase() === statusFilter
-            )
-          : savedLocalOrders
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, [userId, statusFilter]);
+  useEffect(() => {
+    let active = true;
+    const query = new URLSearchParams({page,limit:10});
+    if (statusFilter) query.set('status',statusFilter);
+    requestApi(`/order-history/me?${query}`)
+      .then(result => {
+        if (!active) return;
+        setErrorMessage('');
+        setPesananList(result.data.map(mapBackendOrder));
+        setHasMore(result.hasMore);
+      })
+      .catch(error => {
+        if (!active) return;
+        setPesananList([]);
+        setHasMore(false);
+        setErrorMessage(error.message);
+      })
+      .finally(() => { if(active) setIsLoading(false); });
+    return () => { active = false; };
+  }, [page, statusFilter, revision]);
 
   useEffect(() => {
-    fetchOrdersAndAiSummary();
-  }, [fetchOrdersAndAiSummary]);
+    let active = true;
+    requestApi('/order-history/me/ai-summary')
+      .then(result => {
+        if (!active) return;
+        setAiSummary(result.aiSummary);
+        setSource(result.source);
+        setAiStats(result.stats);
+      })
+      .catch(() => { if (active) setAiSummary(''); });
+    return () => { active = false; };
+  }, []);
 
   const handleCancelOrder = async (pesanan) => {
-    if (!pesanan.isFromBackend) return;
-
     try {
-      const res = await fetch(
-        `${API_BASE_URL}/order-history/${pesanan.rawId}/cancel`,
-        { method: 'PATCH' }
-      );
-
-      if (!res.ok) {
-        const errData = await res.json();
-        alert(errData.message || 'Gagal membatalkan pesanan');
-        return;
-      }
-
+      await requestApi(`/order-history/${pesanan.rawId}/cancel`, 'PATCH');
       setSelectedPesanan(null);
-      fetchOrdersAndAiSummary();
-    } catch {
-      alert('Terjadi kesalahan jaringan saat membatalkan pesanan.');
+      setPage(1);
+      setIsLoading(true);
+      setRevision(value => value + 1);
+    } catch (error) {
+      alert(error.message);
     }
   };
 
@@ -213,7 +163,7 @@ const RiwayatPesanan = () => {
           <select
             className="status-filter-select"
             value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
+            onChange={(event) => { setIsLoading(true); setPage(1); setStatusFilter(event.target.value); }}
             aria-label="Filter status pesanan"
           >
             <option value="">Semua Status</option>
@@ -230,7 +180,7 @@ const RiwayatPesanan = () => {
         {aiSummary && (
           <div className="ai-summary-card">
             <div className="ai-summary-header">
-              <span>✨ AI Food Rescue Impact</span>
+              <span>{source === 'ai' ? '✨ AI Food Rescue Impact' : 'Ringkasan transaksi (tanpa AI)'}</span>
 
               {aiStats && (
                 <small>
@@ -288,7 +238,7 @@ const RiwayatPesanan = () => {
                           className="pesanan-item-image"
                           onError={(event) => {
                             event.currentTarget.onerror = null;
-                            event.currentTarget.src = '/hero.png';
+                            event.currentTarget.src = heroImage;
                           }}
                         />
 
@@ -311,6 +261,11 @@ const RiwayatPesanan = () => {
                     <strong>{formatRupiah(pesanan.total)}</strong>
                   </div>
 
+                  {(pesanan.ticketId || pesanan.status === 'PAID') && (
+                    <Link className="btn-detail" to={pesanan.ticketId
+                      ? `/order-ticket?ticketId=${pesanan.ticketId}`
+                      : `/order-ticket?orderId=${pesanan.rawId}`}>Lihat Tiket</Link>
+                  )}
                   <button
                     className="btn-detail"
                     onClick={() => setSelectedPesanan(pesanan)}
@@ -321,6 +276,13 @@ const RiwayatPesanan = () => {
               </div>
             ))}
           </div>
+        )}
+        {!isLoading && (page > 1 || hasMore) && (
+          <nav className="pesanan-footer" aria-label="Halaman riwayat">
+            <button className="btn-detail" disabled={page === 1} onClick={() => { setIsLoading(true); setPage(page - 1); }}>Sebelumnya</button>
+            <span>Halaman {page}</span>
+            <button className="btn-detail" disabled={!hasMore} onClick={() => { setIsLoading(true); setPage(page + 1); }}>Berikutnya</button>
+          </nav>
         )}
       </div>
 
@@ -350,9 +312,6 @@ const RiwayatPesanan = () => {
                 <span className="info-label">ID Pesanan</span>
                 <strong>
                   {selectedPesanan.id}
-                  {selectedPesanan.ticketCode
-                    ? ` (Tiket: ${selectedPesanan.ticketCode})`
-                    : ''}
                 </strong>
               </div>
 
@@ -388,9 +347,6 @@ const RiwayatPesanan = () => {
 
                 <p>{selectedPesanan.pickupAddress}</p>
 
-                <p className="time-text">
-                  Waktu: {selectedPesanan.pickupTime}
-                </p>
               </div>
 
               <div className="modal-divider" />
@@ -409,7 +365,7 @@ const RiwayatPesanan = () => {
                         className="modal-item-image"
                         onError={(event) => {
                           event.currentTarget.onerror = null;
-                          event.currentTarget.src = '/hero.png';
+                          event.currentTarget.src = heroImage;
                         }}
                       />
 
@@ -422,6 +378,12 @@ const RiwayatPesanan = () => {
                   </div>
                 ))}
 
+                {!!selectedPesanan.adjustment && (
+                  <div className="modal-item-row fee-text">
+                    <span>Penyesuaian total</span>
+                    <span>{formatRupiah(selectedPesanan.adjustment)}</span>
+                  </div>
+                )}
                 {selectedPesanan.serviceFee > 0 && (
                   <div className="modal-item-row fee-text">
                     <span>Biaya Layanan</span>
@@ -452,8 +414,7 @@ const RiwayatPesanan = () => {
             </div>
 
             <div className="modal-footer" style={{ gap: '10px' }}>
-              {selectedPesanan.isFromBackend &&
-                selectedPesanan.status?.toUpperCase() ===
+              {selectedPesanan.status?.toUpperCase() ===
                   'PENDING' && (
                   <button
                     className="btn-cancel-order"

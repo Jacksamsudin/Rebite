@@ -1,6 +1,8 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { CleanText } from '../../common/clean-text';
 import {
   IsEmail,
-  IsOptional,
+  ValidateIf,
   IsString,
   Length,
   Matches,
@@ -8,20 +10,26 @@ import {
 } from 'class-validator';
 
 export class UpdateProfileDto {
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsString()
   @Length(2, 100, { message: 'Nama harus 2 sampai 100 karakter.' })
+  @CleanText()
+  @ApiPropertyOptional({})
   nama?: string;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsEmail({}, { message: 'Format email tidak valid.' })
   @MaxLength(150)
+  @CleanText()
+  @ApiPropertyOptional({ example: 'nama@example.com' })
   email?: string;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsString()
-  @Matches(/^\d{8,15}$/, {
+  @Matches(/^(?:\d{8,15})?$/, {
     message: 'Nomor telepon harus 8 sampai 15 digit angka.',
   })
+  @CleanText()
+  @ApiPropertyOptional({})
   telepon?: string;
 }

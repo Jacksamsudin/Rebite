@@ -1,10 +1,10 @@
 
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { loginUser } from '../services/authService';
+import { Link, useNavigate } from 'react-router-dom';
+import { loginUser, registerUser } from '../services/authService';
 import '../styles/Login.css';
 
-function Login() {
+function Login({ register = false }) {
   const navigate = useNavigate();
 
   const [pesanError, setPesanError] = useState('');
@@ -16,6 +16,7 @@ function Login() {
     setPesanError('');
 
     const formData = new FormData(event.target);
+    const nama = formData.get('nama')?.trim();
     const email = formData.get('email')?.trim();
     const password = formData.get('password');
 
@@ -28,7 +29,9 @@ function Login() {
       setIsLoading(true);
 
 
-      const data = await loginUser(email, password);
+      const data = register
+        ? await registerUser(nama, email, password)
+        : await loginUser(email, password);
 
 
       sessionStorage.setItem('rebite_token', data.accessToken);
@@ -54,11 +57,11 @@ function Login() {
     <main className="login-page">
       <section className="login-card">
         <h1 className="login-title">
-          Selamat Datang di ReBite
+          {register ? 'Daftar di ReBite' : 'Selamat Datang di ReBite'}
         </h1>
 
         <p className="login-description">
-          Masuk ke akun kamu untuk melanjutkan.
+          {register ? 'Lengkapi data untuk membuat akun.' : 'Masuk ke akun kamu untuk melanjutkan.'}
         </p>
 
         <form className="login-form" onSubmit={handleSubmit}>
@@ -66,6 +69,14 @@ function Login() {
             <p className="login-error" role="alert">
               {pesanError}
             </p>
+          )}
+
+          {register && (
+            <div className="login-field">
+              <label htmlFor="nama">Nama</label>
+              <input id="nama" name="nama" autoComplete="name" required
+                minLength={2} maxLength={100} disabled={isLoading} />
+            </div>
           )}
 
           <div className="login-field">
@@ -88,7 +99,9 @@ function Login() {
               id="password"
               name="password"
               placeholder="Masukkan password kamu"
-              autoComplete="current-password"
+              autoComplete={register ? 'new-password' : 'current-password'}
+              minLength={register ? 8 : 1}
+              maxLength={72}
               required
               disabled={isLoading}
             />
@@ -99,11 +112,13 @@ function Login() {
             className="login-button"
             disabled={isLoading}
           >
-            {isLoading ? 'Sedang masuk...' : 'Masuk'}
+            {isLoading ? 'Memproses...' : register ? 'Daftar' : 'Masuk'}
           </button>
 
           <p className="login-register">
-            Belum punya akun? <a href="/register">Daftar di sini</a>
+            {register
+              ? <>Sudah punya akun? <Link to="/login">Masuk</Link></>
+              : <>Belum punya akun? <Link to="/register">Daftar di sini</Link></>}
           </p>
         </form>
       </section>

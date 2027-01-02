@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  InternalServerErrorException,
-  NotFoundException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { OrdersService } from './orders.service';
@@ -55,12 +50,13 @@ describe('OrdersService', () => {
       product: { findMany: jest.fn().mockResolvedValue([product]) },
     };
     config = {
-      get: jest.fn((key: string) =>
-        ({
-          AI_API_KEY: 'test-key',
-          AI_API_URL: 'https://ai.example.test/chat/completions',
-          AI_MODEL: 'test-model',
-        })[key],
+      get: jest.fn(
+        (key: string) =>
+          ({
+            GROQ_API_KEY: 'test-key',
+            GROQ_API_URL: 'https://api.groq.com/openai/v1/chat/completions',
+            GROQ_MODEL: 'test-model',
+          })[key],
       ),
     };
     service = new OrdersService(
@@ -97,6 +93,21 @@ describe('OrdersService', () => {
         }),
       }),
     );
+  });
+
+  it('rejects stale prices before changing stock', async () => {
+    await expect(
+      service.checkout(
+        {
+          productId: 7,
+          quantity: 1,
+          paymentMethod: 'card',
+          expectedPrice: 500,
+        },
+        3,
+      ),
+    ).rejects.toThrow(BadRequestException);
+    expect(tx.product.updateMany).not.toHaveBeenCalled();
   });
 
   it('rejects checkout for a missing user', async () => {
@@ -143,7 +154,11 @@ describe('OrdersService', () => {
               message: {
                 content: JSON.stringify({
                   recommendations: [
-                    { productId: 7, quantity: 8, reason: 'Cocok untuk makan siang.' },
+                    {
+                      productId: 7,
+                      quantity: 8,
+                      reason: 'Cocok untuk makan siang.',
+                    },
                     { productId: 999, quantity: 1, reason: 'ID tidak ada.' },
                   ],
                 }),
@@ -157,6 +172,13 @@ describe('OrdersService', () => {
 
     const result = await service.recommendByBudget(21000);
 
+    expect(result.source).toBe('ai');
+    const body = JSON.parse(
+      jest.mocked(global.fetch).mock.calls[0][1]?.body as string,
+    );
+    const payload = JSON.parse(body.messages[1].content);
+    expect(payload.products[0]).not.toHaveProperty('gambar');
+    expect(payload.products[0]).not.toHaveProperty('namaToko');
     expect(result.recommendations).toEqual([
       expect.objectContaining({
         id: 7,
@@ -170,16 +192,20 @@ describe('OrdersService', () => {
   it('reports missing LLM configuration', async () => {
     config.get.mockReturnValue(undefined);
 
-    await expect(service.recommendByBudget(21000)).rejects.toThrow(
-      InternalServerErrorException,
-    );
+    await expect(service.recommendByBudget(21000)).resolves.toMatchObject({
+      source: 'fallback',
+      recommendations: [{ id: 7, estimatedTotal: 11000 }],
+    });
   });
 
   it('reports an unavailable LLM provider', async () => {
-    jest.spyOn(global, 'fetch').mockResolvedValue(new Response('', { status: 503 }));
+    jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(new Response('', { status: 503 }));
 
-    await expect(service.recommendByBudget(21000)).rejects.toThrow(
-      ServiceUnavailableException,
-    );
+    await expect(service.recommendByBudget(21000)).resolves.toMatchObject({
+      source: 'fallback',
+      recommendations: [{ id: 7, estimatedTotal: 11000 }],
+    });
   });
 });

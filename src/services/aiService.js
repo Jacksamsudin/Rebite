@@ -1,5 +1,4 @@
-
-const API_URL = 'http://localhost:3000/api/ai';
+import { API_URL, authHeaders } from './api';
 
 export async function tanyaAI(productId, question) {
   if (!productId) {
@@ -11,10 +10,11 @@ export async function tanyaAI(productId, question) {
   }
 
   const response = await fetch(
-    `${API_URL}/foods/${encodeURIComponent(productId)}/information`,
+    `${API_URL}/ai/foods/${encodeURIComponent(productId)}/information`,
     {
       method: 'POST',
       headers: {
+        ...authHeaders(),
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ question }),

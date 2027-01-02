@@ -14,7 +14,9 @@ describe('TicketsService', () => {
     const userId = 1;
 
     const mockPrisma = {
+        $transaction: jest.fn(),
         order: {
+            updateMany: jest.fn(),
             findUnique: jest.fn(),
         },
         ticket: {
@@ -26,6 +28,8 @@ describe('TicketsService', () => {
 
     beforeEach(async () => {
         jest.resetAllMocks();
+        mockPrisma.$transaction.mockImplementation(callback => callback(mockPrisma));
+        mockPrisma.order.updateMany.mockResolvedValue({count:1});
 
         const module: TestingModule =
             await Test.createTestingModule({
@@ -86,6 +90,14 @@ describe('TicketsService', () => {
         expect(mockPrisma.ticket.upsert).not.toHaveBeenCalled();
     });
 
+    it('membuka tiket selesai tanpa membuat QR atau tiket baru', async () => {
+        mockPrisma.order.findUnique.mockResolvedValue({id: 1, userId, status: 'COMPLETED'});
+        mockPrisma.ticket.findUnique.mockResolvedValue({id: 2, orderId: 1, status: 'USED'});
+        const ticket = await service.createTicket(1, userId);
+        expect(ticket.qrCode).toBeNull();
+        expect(mockPrisma.ticket.upsert).not.toHaveBeenCalled();
+    });
+
     it('berhasil membuat tiket untuk pesanan yang sudah dibayar', async () => {
         mockPrisma.order.findUnique.mockResolvedValue({
             id: 1,
@@ -118,6 +130,7 @@ describe('TicketsService', () => {
         mockPrisma.ticket.findUnique.mockResolvedValue({
             id: 1,
             order: {
+            updateMany: jest.fn(),
                 userId: 2,
             },
         });
@@ -133,6 +146,7 @@ describe('TicketsService', () => {
             qrData: 'RB-TEST-001',
             status: 'ACTIVE',
             order: {
+            updateMany: jest.fn(),
                 id: 1,
                 userId: 1,
                 items: [],
@@ -148,6 +162,7 @@ describe('TicketsService', () => {
     it('berhasil memverifikasi tiket aktif', async () => {
         mockPrisma.ticket.findUnique.mockResolvedValue({
             id: 1,
+            orderId: 7,
             status: 'ACTIVE',
         });
 
@@ -158,6 +173,9 @@ describe('TicketsService', () => {
         const result = await service.verifyTicket('RB-TEST-001');
 
         expect(result.status).toBe('USED');
+        expect(mockPrisma.order.updateMany).toHaveBeenCalledWith({
+            where: {id:7,status:'PAID'},data:{status:'COMPLETED'},
+        });
         expect(mockPrisma.ticket.updateMany).toHaveBeenCalledWith({
             where: {
                 id: 1,
@@ -167,6 +185,13 @@ describe('TicketsService', () => {
                 status: 'USED',
             },
         });
+    });
+
+    it('menolak penukaran jika pesanan tidak lagi dibayar', async () => {
+        mockPrisma.ticket.findUnique.mockResolvedValue({id:1,orderId:7,status:'ACTIVE'});
+        mockPrisma.ticket.updateMany.mockResolvedValue({count:1});
+        mockPrisma.order.updateMany.mockResolvedValue({count:0});
+        await expect(service.verifyTicket('RB-TEST-001')).rejects.toThrow(ConflictException);
     });
 
     it('menolak verifikasi tiket yang sudah digunakan', async () => {
@@ -191,6 +216,7 @@ describe('TicketsService', () => {
     it('menolak verifikasi jika tiket sudah diklaim request lain', async () => {
         mockPrisma.ticket.findUnique.mockResolvedValue({
             id: 1,
+            orderId: 7,
             status: 'ACTIVE',
         });
 

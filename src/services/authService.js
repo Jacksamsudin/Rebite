@@ -1,17 +1,20 @@
+import { API_URL } from './api';
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
+export function loginUser(email, password) {
+  return authenticate('login', { email, password });
+}
 
-export async function loginUser(email, password) {
-  const response = await fetch(`${API_BASE_URL}/auth/login`, {
+export function registerUser(nama, email, password) {
+  return authenticate('register', { nama, email, password });
+}
+
+async function authenticate(action, body) {
+  const response = await fetch(`${API_URL}/auth/${action}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({
-      email,
-      password,
-    }),
+    body: JSON.stringify(body),
   });
 
   const data = await response.json().catch(() => ({}));
@@ -21,7 +24,7 @@ export async function loginUser(email, password) {
       ? data.message.join(', ')
       : data.message;
 
-    throw new Error(message || 'Login gagal. Silakan coba kembali.');
+    throw new Error(message || 'Permintaan gagal. Silakan coba kembali.');
   }
 
   if (!data.accessToken) {
@@ -32,7 +35,7 @@ export async function loginUser(email, password) {
 }
 
 export async function getCurrentUser(token) {
-  const response = await fetch(`${API_BASE_URL}/auth/me`, {
+  const response = await fetch(`${API_URL}/auth/me`, {
     method: 'GET',
     headers: {
       Authorization: `Bearer ${token}`,

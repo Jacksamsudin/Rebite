@@ -1,13 +1,22 @@
+import { IdPipe } from '../common/id.pipe';
+import { AdminGuard } from '../auth/admin.guard';
 import {
-    Controller,
-    Get,
-    Post,
-    Body,
-    Param,
-    ParseIntPipe,
-    UsePipes,
-    ValidationPipe,
-    UseGuards,
+  ApiBearerAuth,
+  ApiOperation,
+  ApiConflictResponse,
+  ApiOkResponse,
+  ApiNotFoundResponse,
+  ApiForbiddenResponse,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  HttpCode,
+  UseGuards,
 } from '@nestjs/common';
 import { TicketsService } from './tickets.service';
 import { CreateTicketDto } from './dto/create-ticket.dto';
@@ -17,52 +26,62 @@ import { CurrentUser } from '../auth/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/current-user.decorator';
 
 @Controller('tickets')
-@UsePipes(
-    new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-    }),
-)
 export class TicketsController {
-    constructor(private readonly ticketsService: TicketsService) {}
+  constructor(private readonly ticketsService: TicketsService) {}
 
-    @Get('health')
-    checkHealth() {
-        return {
-            message: 'Tickets API is running',
-        };
-    }
+  @Get('health')
+  checkHealth() {
+    return {
+      message: 'Tickets API is running',
+    };
+  }
 
-    @UseGuards(JwtAuthGuard)
-    @Post()
-    createTicket(
-        @Body() dto: CreateTicketDto,
-        @CurrentUser() user: AuthenticatedUser,
-    ) {
-        return this.ticketsService.createTicket(
-            dto.orderId,
-            user.userId,
-        );
-    }
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post()
+  createTicket(
+    @Body() dto: CreateTicketDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.ticketsService.createTicket(dto.orderId, user.userId);
+  }
 
-    @UseGuards(JwtAuthGuard)
-    @Get(':id')
-    findTicketById(
-        @Param('id', ParseIntPipe) id: number,
-        @CurrentUser() user: AuthenticatedUser,
-    ) {
-        return this.ticketsService.findTicketById(
-            id,
-            user.userId,
-        );
-    }
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Get(':id')
+  findTicketById(
+    @Param('id', IdPipe) id: number,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.ticketsService.findTicketById(id, user.userId);
+  }
 
-    @Post('test/verify')
-    testVerify(@Body() dto: VerifyTicketDto) {
-        return {
-            message: 'Format kode tiket valid',
-            kode: dto.kode,
-        };
-    }
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @ApiOperation({
+    summary: 'Tukarkan tiket aktif dan selesaikan pesanan (admin)',
+  })
+  @ApiUnauthorizedResponse({ description: 'JWT tidak valid.' })
+  @ApiForbiddenResponse({ description: 'Hanya admin dapat menukarkan tiket.' })
+  @ApiConflictResponse({
+    description: 'Tiket tidak aktif atau pesanan tidak dapat diselesaikan.',
+  })
+  @ApiOkResponse({ description: 'Tiket USED dan pesanan COMPLETED.' })
+  @ApiNotFoundResponse({ description: 'Kode tiket tidak ditemukan.' })
+  @Post('verify')
+  @HttpCode(200)
+  verifyTicket(@Body() dto: VerifyTicketDto) {
+    return this.ticketsService.verifyTicket(dto.kode);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Uji format kode saja, tanpa penukaran' })
+  @Post('test/verify')
+  testVerify(@Body() dto: VerifyTicketDto) {
+    return {
+      message: 'Format kode tiket valid',
+      kode: dto.kode,
+    };
+  }
 }

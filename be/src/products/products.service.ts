@@ -1,5 +1,6 @@
-
+import { ProductDto, UpdateProductDto, ProductQuery } from './dto/product.dto';
 import {
+  BadRequestException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -8,19 +9,43 @@ import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class ProductsService {
-  constructor(
-    private readonly prisma: PrismaService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
-  // Mengambil seluruh daftar makanan untuk Beranda
-  async getAllProducts() {
+  create(data: ProductDto) {
+    return this.prisma.product.create({ data });
+  }
+
+  update(id: number, data: UpdateProductDto) {
+    if (!Object.keys(data).length)
+      throw new BadRequestException('Isi perubahan produk.');
+    return this.prisma.product.update({
+      where: { id, isAvailable: true },
+      data,
+    });
+  }
+
+  remove(id: number) {
+    return this.prisma.product.update({
+      where: { id, isAvailable: true },
+      data: { isAvailable: false },
+    });
+  }
+
+  async getAllProducts({
+    page = 1,
+    limit = 20,
+    search,
+    kategori,
+  }: ProductQuery = {}) {
     return this.prisma.product.findMany({
       where: {
         isAvailable: true,
+        ...(kategori ? { kategori } : {}),
+        ...(search ? { nama: { contains: search, mode: 'insensitive' } } : {}),
       },
-      orderBy: {
-        createdAt: 'desc',
-      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      skip: (page - 1) * limit,
+      take: limit,
       select: {
         id: true,
         nama: true,
@@ -48,9 +73,7 @@ export class ProductsService {
     }
 
     if (!product.isAvailable) {
-      throw new NotFoundException(
-        'Makanan sudah tidak tersedia',
-      );
+      throw new NotFoundException('Makanan sudah tidak tersedia');
     }
 
     return {

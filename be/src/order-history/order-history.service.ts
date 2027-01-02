@@ -1,167 +1,164 @@
-import { BadRequestException, Injectable, NotFoundException, } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { AiClient } from '../common/ai-client';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { FilterOrderHistoryDto } from './dto/filter-order-history.dto';
 
 @Injectable()
 export class OrderHistoryService {
-    constructor(private readonly prisma: PrismaService) { }
+  private ai: AiClient;
+  constructor(
+    private readonly prisma: PrismaService,
+    config: ConfigService,
+  ) {
+    this.ai = new AiClient(config);
+  }
 
-    async findAllByUser(userId: number, filterDto?: FilterOrderHistoryDto) {
-        const whereClause: { userId: number; status?: string } = { userId };
+  async findAllByUser(userId: number, filterDto?: FilterOrderHistoryDto) {
+    const whereClause: { userId: number; status?: string } = { userId };
 
-        if (filterDto?.status) {
-            whereClause.status = filterDto.status;
-        }
-
-        const orders = await this.prisma.order.findMany({
-            where: whereClause,
-            orderBy: { createdAt: 'desc' },
-            include: {
-                items: {
-                    include: {
-                        product: {
-                            select: {
-                                id: true,
-                                nama: true,
-                                gambar: true,
-                                namaToko: true,
-                                alamatToko: true,
-                                kategori: true,
-                            },
-                        },
-                    },
-                },
-                ticket: true,
-            },
-        });
-
-        return {
-            message: 'Berhasil mengambil riwayat pesanan',
-            totalData: orders.length,
-            data: orders,
-        };
+    if (filterDto?.status) {
+      whereClause.status = filterDto.status;
     }
 
-    async findOne(orderId: number) {
-        const order = await this.prisma.order.findUnique({
-            where: { id: orderId },
-            include: {
-                user: {
-                    select: {
-                        id: true,
-                        nama: true,
-                        email: true,
-                        telepon: true,
-                    },
-                },
-                items: {
-                    include: {
-                        product: true,
-                    },
-                },
-                ticket: true,
+    const orders = await this.prisma.order.findMany({
+      where: whereClause,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      skip: ((filterDto?.page ?? 1) - 1) * (filterDto?.limit ?? 20),
+      take: (filterDto?.limit ?? 20) + 1,
+      include: {
+        items: {
+          include: {
+            product: {
+              select: {
+                id: true,
+                nama: true,
+                gambar: true,
+                namaToko: true,
+                alamatToko: true,
+                kategori: true,
+              },
             },
-        });
+          },
+        },
+        ticket: { select: { id: true, status: true } },
+      },
+    });
 
-        if (!order) {
-            throw new NotFoundException(`Pesanan dengan ID ${orderId} tidak ditemukan`);
-        }
+    return {
+      message: 'Berhasil mengambil riwayat pesanan',
+      totalData: Math.min(orders.length, filterDto?.limit ?? 20),
+      hasMore: orders.length > (filterDto?.limit ?? 20),
+      data: orders.slice(0, filterDto?.limit ?? 20),
+    };
+  }
 
-        return {
-            message: 'Berhasil mengambil detail pesanan',
-            data: order,
-        };
+  async findOne(orderId: number, userId: number) {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId, userId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            nama: true,
+            email: true,
+            telepon: true,
+          },
+        },
+        items: {
+          include: {
+            product: true,
+          },
+        },
+        ticket: { select: { id: true, status: true } },
+      },
+    });
+
+    if (!order) {
+      throw new NotFoundException(
+        `Pesanan dengan ID ${orderId} tidak ditemukan`,
+      );
     }
 
-    async cancelOrder(orderId: number) {
-        const order = await this.prisma.order.findUnique({
-            where: { id: orderId },
-        });
+    return {
+      message: 'Berhasil mengambil detail pesanan',
+      data: order,
+    };
+  }
 
-        if (!order) {
-            throw new NotFoundException(`Pesanan dengan ID ${orderId} tidak ditemukan`);
-        }
+  async cancelOrder(orderId: number, userId: number) {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId, userId },
+    });
 
-        if (order.status !== 'PENDING') {
-            throw new BadRequestException(
-                `Pesanan dengan status ${order.status} tidak dapat dibatalkan`,
-            );
-        }
-
-        const updatedOrder = await this.prisma.order.update({
-            where: { id: orderId },
-            data: { status: 'CANCELLED' },
-        });
-
-        return {
-            message: 'Pesanan berhasil dibatalkan',
-            data: updatedOrder,
-        };
+    if (!order) {
+      throw new NotFoundException(
+        `Pesanan dengan ID ${orderId} tidak ditemukan`,
+      );
     }
 
-    async getAiFoodRescueSummary(userId: number) {
-        const orders = await this.prisma.order.findMany({
-            where: {
-                userId,
-                status: { not: 'CANCELLED' },
-            },
-            include: {
-                items: true,
-            },
-        });
-
-        const totalOrders = orders.length;
-        const totalPortions = orders.reduce(
-            (sum, order) =>
-                sum + order.items.reduce((itemSum, item) => itemSum + item.jumlah, 0),
-            0,
-        );
-        const totalSpent = orders.reduce((sum, order) => sum + order.totalHarga, 0);
-
-        if (totalOrders === 0) {
-            return {
-                message: 'Belum ada riwayat pesanan untuk dianalisis',
-                stats: { totalOrders: 0, totalPortions: 0, totalSpent: 0 },
-                aiSummary:
-                    'Kamu belum memiliki riwayat penyelamatan makanan. Yuk mulai selamatkan makanan surplus pertamamu di ReBite!',
-            };
-        }
-
-        const itemNames = orders
-            .flatMap((o) => o.items.map((i) => `${i.namaProduk} (${i.jumlah}x)`))
-            .join(', ');
-
-        const apiKey = process.env.GEMINI_API_KEY;
-        if (!apiKey) {
-            return {
-                message: 'Ringkasan riwayat pesanan berhasil dibuat (mode fallback)',
-                stats: { totalOrders, totalPortions, totalSpent },
-                aiSummary: `Keren! Kamu sudah menyelesaikan ${totalOrders} transaksi dan menyelamatkan ${totalPortions} porsi makanan (${itemNames}) dengan total transaksi Rp${totalSpent.toLocaleString('id-ID')}.`,
-            };
-        }
-
-        const prompt = `Kamu adalah asisten aplikasi Food Rescue bernama ReBite. Buat ringkasan singkat (maksimal 3 kalimat, ramah, bahasa Indonesia) tentang kontribusi pengguna dalam mengurangi limbah makanan berdasarkan data berikut: Total transaksi: ${totalOrders}, Total porsi diselamatkan: ${totalPortions}, Total belanja: Rp${totalSpent}, Makanan yang dibeli: ${itemNames}.`;
-
-        const response = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
-            {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    contents: [{ parts: [{ text: prompt }] }],
-                }),
-            },
-        );
-
-        const result = await response.json();
-        const aiText =
-            result?.candidates?.[0]?.content?.parts?.[0]?.text ||
-            `Kamu telah menyelamatkan ${totalPortions} porsi makanan melalui ${totalOrders} pesanan di ReBite!`;
-
-        return {
-            message: 'Ringkasan AI Food Rescue berhasil dibuat',
-            stats: { totalOrders, totalPortions, totalSpent },
-            aiSummary: aiText.trim(),
-        };
+    if (order.status !== 'PENDING') {
+      throw new BadRequestException(
+        `Pesanan dengan status ${order.status} tidak dapat dibatalkan`,
+      );
     }
+
+    const updatedOrder = await this.prisma.order.update({
+      where: { id: orderId, userId, status: 'PENDING' },
+      data: { status: 'CANCELLED' },
+    });
+
+    return {
+      message: 'Pesanan berhasil dibatalkan',
+      data: updatedOrder,
+    };
+  }
+
+  async getAiFoodRescueSummary(userId: number) {
+    const where = { userId, status: { in: ['PAID', 'COMPLETED'] } };
+    const [orders, portions] = await Promise.all([
+      this.prisma.order.aggregate({
+        where,
+        _count: true,
+        _sum: { totalHarga: true },
+      }),
+      this.prisma.orderItem.aggregate({
+        where: { order: where },
+        _sum: { jumlah: true },
+      }),
+    ]);
+    const totalOrders = orders._count;
+    const totalPortions = portions._sum.jumlah ?? 0;
+    const totalSpent = orders._sum.totalHarga ?? 0;
+    const stats = { totalOrders, totalPortions, totalSpent };
+    const fallback = {
+      source: 'fallback',
+      stats,
+      message: 'Ringkasan berdasarkan data transaksi',
+      aiSummary: totalOrders
+        ? `Kamu telah menyelamatkan ${totalPortions} porsi melalui ${totalOrders} transaksi senilai Rp${totalSpent.toLocaleString('id-ID')}.`
+        : 'Belum ada pesanan yang dibayar. Yuk mulai selamatkan makanan surplus pertamamu!',
+    };
+    if (!totalOrders) return fallback;
+    try {
+      const text = await this.ai.chat(
+        'Tulis ringkasan Food Rescue ReBite dalam bahasa Indonesia yang ramah, maksimal dua kalimat. Sebutkan jumlah transaksi dan porsi makanan yang diselamatkan. Jangan mengarang nilai uang atau dampak lingkungan.',
+        JSON.stringify({ totalOrders, totalPortions }),
+        { scope: userId },
+      );
+      return {
+        source: 'ai',
+        message: 'Ringkasan AI Food Rescue berhasil dibuat',
+        stats,
+        aiSummary:
+          text + ' Total belanja Rp' + totalSpent.toLocaleString('id-ID') + '.',
+      };
+    } catch {
+      return fallback;
+    }
+  }
 }

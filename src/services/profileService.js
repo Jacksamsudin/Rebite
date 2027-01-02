@@ -1,11 +1,13 @@
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api';
+import { API_URL } from './api';
 
-const TOKEN_KEY = 'rebite-token';
 // Key yang dipakai halaman login (authService Tegar)
 const SESSION_TOKEN_KEY = 'rebite_token';
 const SESSION_USER_KEY = 'rebite_user';
 const PROFILE_KEY = 'rebite-profile';
-const AVATAR_KEY = 'rebite-avatar';
+function avatarKey() {
+  const user = JSON.parse(sessionStorage.getItem(SESSION_USER_KEY) || '{}');
+  return `rebite-avatar-${user.userId ?? user.id}`;
+}
 
 const DEFAULT_PROFILE = {
   id: null,
@@ -24,10 +26,7 @@ export class ProfileError extends Error {
 }
 
 export function getToken() {
-  return (
-    sessionStorage.getItem(SESSION_TOKEN_KEY) ||
-    localStorage.getItem(TOKEN_KEY)
-  );
+  return sessionStorage.getItem(SESSION_TOKEN_KEY);
 }
 
 export function setToken(token) {
@@ -37,7 +36,6 @@ export function setToken(token) {
 export function clearToken() {
   sessionStorage.removeItem(SESSION_TOKEN_KEY);
   sessionStorage.removeItem(SESSION_USER_KEY);
-  localStorage.removeItem(TOKEN_KEY);
 }
 
 export function isBackendMode() {
@@ -144,13 +142,13 @@ export async function updateProfile(payload) {
 }
 
 export function getAvatar() {
-  return localStorage.getItem(AVATAR_KEY);
+  return localStorage.getItem(avatarKey());
 }
 
 export function saveAvatar(dataUrl) {
   if (dataUrl) {
-    localStorage.setItem(AVATAR_KEY, dataUrl);
+    localStorage.setItem(avatarKey(), dataUrl);
   } else {
-    localStorage.removeItem(AVATAR_KEY);
+    localStorage.removeItem(avatarKey());
   }
 }
